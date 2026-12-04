@@ -3055,19 +3055,48 @@ const setup: Plugin.Setup<typeof definition> = (ctx) => {
   ctx.add(Slot, {
     at: "session.header",
     order: 20,
-    render: (input) => (
-      <ctx.ui.Button
-        size="small"
-        variant="ghost-muted"
-        icon={monitor.running() ? undefined : "clock"}
-        onClick={() => open(undefined, input.session)}
-      >
-        <Show when={monitor.running()}>
-          <ctx.ui.Loader size="small" />
-        </Show>
-        {monitor.unread() > 0 ? `Automations (${monitor.unread()})` : "Automations"}
-      </ctx.ui.Button>
-    ),
+    render: (input) => {
+      const hiddenText = {
+        position: "absolute",
+        width: "1px",
+        height: "1px",
+        overflow: "hidden",
+        "clip-path": "inset(50%)",
+        "white-space": "nowrap",
+      } as const
+      const unreadLabel = () => {
+        const count = monitor.unread()
+        if (count === 0) return "No unread automation runs"
+        return `${count} unread automation ${count === 1 ? "run" : "runs"}`
+      }
+      const label = () =>
+        `Automations${monitor.unread() > 0 ? ` (${unreadLabel()})` : ""}${monitor.running() ? " — running" : ""}`
+
+      // Keep the same button mounted so count and spinner updates do not move keyboard focus.
+      return (
+        <>
+          <ctx.ui.Tooltip value={label()} placement="bottom">
+            <ctx.ui.Button
+              size="small"
+              variant="ghost-muted"
+              icon={monitor.running() ? undefined : "clock"}
+              onClick={() => open(undefined, input.session)}
+            >
+              <Show when={monitor.running()}>
+                <span aria-hidden="true">
+                  <ctx.ui.Loader size="small" />
+                </span>
+              </Show>
+              <Show when={monitor.unread() > 0}>
+                <span aria-hidden="true" data-header-count="">{monitor.unread()}</span>
+              </Show>
+              <span style={hiddenText}>{label()}</span>
+            </ctx.ui.Button>
+          </ctx.ui.Tooltip>
+          <span role="status" aria-atomic="true" style={hiddenText}>{unreadLabel()}</span>
+        </>
+      )
+    },
   })
 
   ctx.add(Slot, {

@@ -73,10 +73,14 @@ function ui() {
   return {
     Icon: props => el("span", { "data-icon": props.name }),
     Button(props) {
-      const node = el("button", { type: "button", "data-variant": props.variant ?? "neutral" }, props.children)
+      const node = el("button", { type: "button", "data-variant": props.variant ?? "neutral" })
+      solidWeb.insert(node, () => props.children)
       node.disabled = Boolean(props.disabled || props.busy)
       // The host draws the button's leading icon; keep the name for icon assertions.
-      if (props.icon !== undefined) node.setAttribute("data-icon", props.icon)
+      solid.createRenderEffect(() => {
+        if (props.icon === undefined) node.removeAttribute("data-icon")
+        else node.setAttribute("data-icon", props.icon)
+      })
       if (props.onClick) node.addEventListener("click", event => { if (!node.disabled) props.onClick(event) })
       return node
     },
@@ -89,7 +93,12 @@ function ui() {
       if (props.onClick) node.addEventListener("click", props.onClick)
       return node
     },
-    Tooltip: props => el("span", {}, props.children),
+    Tooltip(props) {
+      const node = el("span")
+      solidWeb.insert(node, () => props.children)
+      solid.createRenderEffect(() => node.setAttribute("data-tooltip", props.value))
+      return node
+    },
     Menu(props) {
       const node = el("span", { "aria-label": props.label })
       const render = entries => entries.map(item => {
@@ -180,7 +189,11 @@ function createHarness(options = {}) {
   }
 
   const state = {
-    value: { seen: "{}", history: JSON.stringify(options.history ?? {}), owned: JSON.stringify(options.owned ?? {}) },
+    value: {
+      seen: JSON.stringify(options.seen ?? {}),
+      history: JSON.stringify(options.history ?? {}),
+      owned: JSON.stringify(options.owned ?? {}),
+    },
     update(receiver) {
       const draft = structuredClone(this.value)
       receiver(draft)
@@ -372,6 +385,11 @@ function createHarness(options = {}) {
     set confirmAnswer(value) { confirmationAnswer = value },
     settle: (ms = 40) => new Promise(done => setTimeout(done, ms)),
     headerSlot: () => registrations.slots.find(slot => slot.at === "session.header"),
+    mountHeader(input = session) {
+      const slot = this.headerSlot()
+      if (!slot) throw new Error("no session.header slot")
+      return mount(() => slot.render({ session: input }))
+    },
     menuItem: () => registrations.menuItems.find(item => item.menu === "session.panel"),
     command: () => commands[`${ctx.id}.open`],
     chatCommand: () => commands[`${ctx.id}.chats`],
@@ -380,18 +398,12 @@ function createHarness(options = {}) {
       return mount(() => panel.render({ session: input }))
     },
     async clickHeader(input = session, settleBeforeClick = true) {
-      const slot = this.headerSlot()
-      if (!slot) throw new Error("no session.header slot")
-      const container = el("div")
-      this.document.body.appendChild(container)
-      const dispose = solidWeb.render(() => slot.render({ session: input }), container)
+      const container = this.mountHeader(input)
       const button = container.querySelector("button")
       if (!button) throw new Error("header slot rendered no button")
       if (settleBeforeClick) await this.settle(60)
       button.click()
       await this.settle()
-      dispose()
-      container.remove()
       return button
     },
     dispose() {
@@ -417,6 +429,8 @@ describe("W6 Automations header manager launch (harness, no real app)", () => {
     current = createHarness({ rows })
     const button = await current.clickHeader()
     expect(button.textContent.trim()).toBe("Automations")
+    expect(button.firstElementChild.style.clipPath).toBe("inset(50%)")
+    expect(button.parentElement.getAttribute("data-tooltip")).toBe("Automations")
     expect(button.getAttribute("data-icon")).toBe("clock")
     expect(current.layouts).toEqual([{ key: "opencode-scheduled:main", session: current.session }])
     expect(current.toasts).toEqual([])
@@ -1097,23 +1111,52 @@ describe("Automation task actions in each task row (built bundle)", () => {
 // Owner report 2026-11-24: "scheduled keeps spinning even when there is no task actively
 // running." The header spun whenever any task's chat was busy, including a chat the user
 // was working in that a task had been added to. Only a turn the task's own run started counts.
-describe("Automations spinner only while a task runs (built bundle)", () => {
+describe("Automations header unread count and running spinner (built bundle)", () => {
   const session = { id: "ses_this", server: { id: "sidecar" } }
 
   async function headerWith(rows, chatTimes) {
     current = createHarness({ session, rows, chatTimes })
-    // The stub Button renders its children once, so mount after the first list load.
-    await current.settle(80)
-    const container = current.document.createElement("div")
-    current.document.body.appendChild(container)
-    const slot = current.headerSlot()
-    const unmount = solidWeb.render(() => slot.render({ session }), container)
-    const dispose = current.dispose.bind(current)
-    current.dispose = () => { unmount(); dispose() }
-    await current.settle(80)
+    const container = current.mountHeader()
+    await current.settle()
     return container
   }
   const spinning = container => container.querySelector('[role="progressbar"]') !== null
+
+  test("the unread count updates and clears without moving keyboard focus", async () => {
+    const ran = row("auto_1", "Morning brief", { lastRunAt: Date.now() - 3_600_000 })
+    let finish
+    const load = new Promise(resolve => { finish = resolve })
+    current = createHarness({ session, list: () => load, seen: { auto_1: ran.lastRunAt - 1 } })
+    const header = current.mountHeader()
+    const button = header.querySelector("button")
+    const status = header.querySelector('[role="status"]')
+    const count = () => header.querySelector("[data-header-count]")
+    button.focus()
+    expect(count()).toBeNull()
+    expect(status.textContent).toBe("No unread automation runs")
+
+    finish([ran])
+    await current.settle()
+    expect(header.querySelector("button")).toBe(button)
+    expect(current.document.activeElement).toBe(button)
+    expect(count().textContent).toBe("1")
+    expect(count().getAttribute("aria-hidden")).toBe("true")
+    expect(button.lastElementChild.textContent).toBe("Automations (1 unread automation run)")
+    expect(button.parentElement.getAttribute("data-tooltip")).toBe("Automations (1 unread automation run)")
+    expect(status.textContent).toBe("1 unread automation run")
+
+    button.click()
+    expect(current.layouts).toEqual([{ key: "opencode-scheduled:main", session }])
+    current.mountPanel(session)
+    await current.settle()
+    expect(count()).toBeNull()
+    expect(header.querySelector("button")).toBe(button)
+    expect(current.document.activeElement).toBe(button)
+    expect(button.textContent).toBe("Automations")
+    expect(button.parentElement.getAttribute("data-tooltip")).toBe("Automations")
+    expect(header.querySelector('[role="status"]')).toBe(status)
+    expect(status.textContent).toBe("No unread automation runs")
+  })
 
   test("a busy chat the user is working in does not spin for an old run", async () => {
     const now = Date.now()
@@ -1122,7 +1165,7 @@ describe("Automations spinner only while a task runs (built bundle)", () => {
       { ses_this: { updated: now, busy: now - 5_000, idle: now - 600_000 } },
     )
     expect(spinning(header)).toBe(false)
-    expect(header.textContent).toContain("Automations")
+    expect(header.querySelector("button").textContent).toBe("Automations")
   })
 
   test("a chat busy with the task's own run spins", async () => {
@@ -1132,6 +1175,11 @@ describe("Automations spinner only while a task runs (built bundle)", () => {
       { ses_this: { updated: now, busy: now - 1_500, idle: now - 600_000 } },
     )
     expect(spinning(header)).toBe(true)
+    const button = header.querySelector("button")
+    expect(button.getAttribute("data-icon")).toBeNull()
+    expect(button.textContent).toBe("Automations — running")
+    button.click()
+    expect(current.layouts).toEqual([{ key: "opencode-scheduled:main", session }])
     const panel = current.mountPanel(session)
     await current.settle()
     expect(panel.textContent).toContain("Morning brief is running")

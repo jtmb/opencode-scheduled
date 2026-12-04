@@ -21,8 +21,10 @@ the plugin does not run its own scheduler and does not patch `app.asar`.
 
 ## Features
 
-- **Automations** in the chat header opens the manager even when the current chat
-  has no tasks. The **Automations** command in the palette, its `Ctrl+Shift+S`
+- The **Automations** clock in the chat header opens the manager even when the
+  current chat has no tasks. A number beside it counts unread runs and clears
+  when you view the manager's list. Hover or focus the button to see its label.
+  The **Automations** command in the palette, its `Ctrl+Shift+S`
   keybinding, and the panel menu open it too; **Schedule a task…** in the chat's
   location menu and `/schedule` start a new task.
   **Open automation chats for this session** in the command palette opens the
