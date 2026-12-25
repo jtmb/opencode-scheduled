@@ -19,9 +19,11 @@ and manages their chats, and keeps a local history of runs.
   conservative delete rule with the child-run chat cascade, and the
   documentation in this file and `docs/ARCHITECTURE.md` are committed and
   published. The Automations rename is private `7436e8d` plus memory `970f3d5`,
-  and public `83e7e88` plus memory `9d44c353`. `dist/gui-experimental.cjs` is
-  rebuilt from `src/` and is the file the app loads; rebuild after any change
-  under `src/`.
+  and public `83e7e88` plus memory `9d44c353`. Desktop 2.6 loads the native
+  `gui/plugin.toml` window. The legacy Desktop 2.5 bundle
+  (`dist/gui-experimental.cjs`), its Solid sources and its DOM harness were
+  removed on 2026-12-21 (card 12.5, DoD 1); rebuild `gui/lib/core.js` with
+  `npm run build:gui-core` after any change under `src/`.
 - Delete removes a chat only when the plugin's `owned` store record names that
   exact session. The old "configured project folder and same title" fallback is
   gone: a same-titled user chat is kept, and the confirmation names the chat that
@@ -29,6 +31,68 @@ and manages their chats, and keeps a local history of runs.
 - Deleting a **new child each run** task cascades with confirmation to the run
   chats the engine named `ses_<automation id>_<run>`, found by listing the task's
   directory; a run chat still reported running is kept.
+- 2026-12-14 (card `mxo4zhay-e-0cxqpb`): per-task model. The host (2.5.1) allows a
+  model only on **New child chat each run** tasks, so the form offers **Model** /
+  **Agent default** there, keeps a stored model on edit and duplicate (even one the
+  server no longer lists, with a notice), and **Run task** on a child task now calls
+  `automation.run` instead of prompting the previous run's child chat (a defect
+  found here). Tasks in an existing chat show that they use the chat's model.
+  7 new harness tests fail on the previous bundle and pass now; full `bun test`
+  87 pass, 0 fail (`docs/planning/evidence/job-model-20261214.log`). Live dispatch
+  proof: `node tests/live-dispatch.mjs <report.json>` starts a private headless
+  OpenCode server (synthetic home, loopback stand-in provider with three models)
+  and passed 7/7 on 2.5.1: timed child → its model, manual run → its model, Agent
+  default → default model, ordinary turn unchanged, session-target model rejected
+  (`docs/planning/evidence/live-dispatch-20261214.json`). It removes its scratch.
+- 2026-12-15 (same card): the live dispatch proof gained two checks and now passes
+  9/9. A model the provider does not offer is refused at create (HTTP 400, no
+  request). A saved model removed later makes the run fail with "Model … is not
+  available" (`lastOutcome: failed`); the server was restarted on the same database
+  with the model removed, and zero requests were sent. The form was clicked in an
+  isolated packaged Desktop window (the repository's
+  `scripts/acceptance/desktop-ui-pass.mjs --plan=model-picker`; evidence the
+  repository's `docs/planning/evidence/model-picker-20261215/`): header button →
+  panel → New task → Send to "New child chat each run" shows Model with "Agent
+  default" and the server's models; "This session" shows the chat-model note
+  instead. The stand-in model received 0 requests while the panel and form were
+  open. That pass found the Model button blank for Agent default (the host Select
+  shows nothing for an empty value); it now has the placeholder "Agent default",
+  pinned by a harness assertion. Final: typecheck 0, build 0, `bun test` 87 pass;
+  bundle sha256 `55221A6C…BCA3`. The card 10 spinner pass was repeated on this
+  bundle, with the same results.
+- 2026-12-15 (same card, review fixes): variants are offered as their own choices
+  (`provider/model#variant`) in both child and new-chat modes. A stored variant the
+  server lists is no longer called "not listed". The child catalog is read for the
+  chat's own directory. The catalog has loading/ready/error states: "not listed"
+  appears only after a successful load, and a failed load says the stored choice is
+  kept (offline edit). A child job's Run task stays unavailable while the engine
+  still runs it (no 5 s re-enable). The Prompt field has `aria-label="Prompt"`.
+  `live-dispatch.mjs` now gives the creating chat an explicit model and compares it
+  before and after (9/9). Live remote target (the repository's
+  `scripts/acceptance/desktop-ui-pass.mjs --plan=remote-model`, with
+  `scripts/acceptance/remote-fixture.mjs`): a second private server is added in
+  Settings → Server → Add server → Use password, and a chat on it is opened. A job
+  "New child chat each run" with Model = Beta, every minute, is created there and
+  stored on the remote as `to.model = fixture/beta`. The clock run and Run task each
+  reached the remote provider as `beta` (runCount 2). Evidence: the repository's
+  `docs/planning/evidence/model-remote-20261215/`. Keyboard only: Enter, ArrowDown,
+  Enter on the Model field chooses a model, with focus kept
+  (`docs/planning/evidence/model-picker-20261215/06-2b-model-chosen-by-keyboard.png`).
+  The per-job model block now has 16 tests; on the d7d2045 bundle 15 fail and 1
+  passes (`docs/planning/evidence/job-model-before-d7d2045.md`). Final bundle sha256
+  `E9E01D1C…D7F5`; all Desktop evidence above was rerun on it.
+- 2026-12-14 (card `mxo507zq-14-axy2sq`): the header spinner is scoped to its own
+  chat and server. Before, one window-wide `running` value lit every chat header.
+  Five new harness tests failed on the old bundle and pass now (`bun test` 80 pass,
+  0 fail); evidence `docs/planning/evidence/spinner-scope-20261214.log`. Live check
+  on 2026-12-15 in an isolated packaged Desktop window (the repository's
+  `scripts/acceptance/desktop-ui-pass.mjs --plan=spinner`): two chats, each with a
+  job held in progress by the stand-in model. Chat A's header stayed idle while
+  only B ran. Each header spun while both ran. B's stopped when its run finished
+  while A's kept spinning, then both were idle. The host's own busy times matched
+  at every step. Evidence: the repository's `docs/planning/evidence/spinner-20261215/`
+  (7 captures and the step report). Final checks: typecheck 0, build 0, `bun test`
+  87 pass / 0 fail; bundle sha256 `0DB77D22…4958`.
 - The running spinner reads the engine's `data.session.status` for the run chat,
   so a child run counts in a chat this window never opened. Without an engine
   status and without synced busy times, a recent run start is shown as
@@ -57,9 +121,11 @@ and manages their chats, and keeps a local history of runs.
   `IconName` includes `clock` and `PanelTab.label` exists. The bundle was not
   changed beyond the rebuild.
 
-## Verified locally
+## Verified locally (historical, 2026-12-01 rename)
 
-These ran on the current files with the headless test harness, which loads the
+The current figures are in the dated entries above (2026-12-15: typecheck 0, build 0,
+`bun test` 87 pass; bundle `0DB77D22…4958`). This table records the earlier rename.
+These ran on the files of that time with the headless test harness, which loads the
 built bundle with stand-in host components. It is not a run of the packaged app.
 
 | Check | Command | Result |
@@ -73,26 +139,21 @@ built bundle with stand-in host components. It is not a run of the packaged app.
 ## Not verified in the packaged app
 
 Implemented and covered by the local tests, but not exercised in the running
-app: deleting a task from its row menu, the spinner turning only while a task
-runs, the **This session** switch starting on, and the new **Automations** name
-and `clock` icon in the live sidebar, header and menus. In Desktop 2.4.2 no
-keyboard-only route was found that opens this plugin's panel, so those controls
-could not be reached for a check; the 2026-12-01 rename was explicitly scoped to
-no app launch or reload. Treat them as "implemented, locally tested, not
-observed" until a route exists and a check is run.
+app: deleting a task from its row menu (including the child-run cascade). The
+header spinner (engine status, per-chat scope) was exercised on 2026-12-15 in an
+isolated packaged Desktop window (entry above; the repository's
+`docs/planning/evidence/spinner-20261215/`), and the header's **Automations**
+label and `clock` icon show in those captures. The isolated probe opens chats and
+reads headers from inside the window (`scripts/acceptance/desktop-ui-probe`), so
+the old lack of a keyboard route no longer blocks checks.
 
 ## Open work, in order
 
-1. Look at the behaviours above in the packaged app once a keyboard or
-   accessibility route to the panel exists: deleting a task from its row menu
-   (including the child-run cascade), the spinner reading the engine status, the
-   **This session** switch starting on, and the **Automations** tab showing the
-   `clock` icon beside its name. The native entry's icon was verified as `clock`
-   from Desktop 2.4.3 (`app.asar`), not by opening this plugin's panel.
-2. The memory note `docs/memory/scheduled-spinner-only-while-running.md` still
-   describes the old source (synced busy times only). It needs a
-   memory-curator update to name `data.session.status` and the unknown state. Do
-   not hand-edit it.
+1. Look at deleting a task from its row menu (including the child-run cascade)
+   in the packaged app, using the isolated probe.
+2. (Done 2026-12-14/15.) The memory note
+   `docs/memory/scheduled-spinner-only-while-running.md` names the engine status,
+   the unknown state and the per-chat scope, and was re-verified after the live pass.
 3. The build target is now 2.4.3 (`@opencode/plugin` and `@opencode/client`),
    matching Desktop 2.4.3. On an older host the `clock` icon may not resolve and
    `PanelTab.label` may be ignored; no older host was tested. The engine's
@@ -115,12 +176,9 @@ observed" until a route exists and a check is run.
 ## Rerun the checks
 
 ```powershell
-npx --yes bun run typecheck
-npx --yes bun test
-npx --yes bun run build
-npx --yes bun test
-node --check dist/gui-experimental.cjs
+npm run build:gui-core
+node scripts/stamp-build-id.mjs
+npm run verify
 ```
 
-Run the tests before and after the build; the count above is from both runs.
 None of these needs the packaged app.

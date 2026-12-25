@@ -1,5 +1,7 @@
 import { Plugin } from "@opencode/plugin"
+import { withBuild } from "./build-id"
 import { expandPath } from "./paths"
+import { readImportFile } from "./import-file"
 import { ScheduledRpc } from "./rpc"
 
 function readPath(input: unknown): string {
@@ -9,11 +11,12 @@ function readPath(input: unknown): string {
 
 export default Plugin.define({
   id: "opencode-scheduled",
-  async setup(ctx) {
+  setup: withBuild(async ctx => {
     let dispose: (() => void) | undefined
     try {
       const registration = await ctx.rpc.register(ScheduledRpc, {
         expandPath: async (input) => ({ path: expandPath(readPath(input)) }),
+        readFile: async (input) => ({ parsed: JSON.stringify(await readImportFile(readPath(input))) }),
       })
       dispose = () => {
         void registration.dispose()
@@ -24,5 +27,5 @@ export default Plugin.define({
     return () => {
       dispose?.()
     }
-  },
+  }),
 })

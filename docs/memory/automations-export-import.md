@@ -1,0 +1,11 @@
+---
+{"version":1,"owner":"opencode-memory","scope":"repo","id":"automations-export-import","title":"Automations export/import: veyra-automations v1 file; import skips name clashes and shell/code, gives a missing chat a new chat, and keeps only what it could pause","tags":["automations","scheduled","export","import","card-31"],"kind":"tested-lesson","updated":"2026-12-20","verified":"2026-12-20","sources":["src/transfer.ts","src/transfer.test.ts","gui/lib/state.js","tests/gui-page.test.mjs","README.md"]}
+---
+
+# Automations export/import
+
+- **Decision (owner request 2026-12-17, card 31):** the file is `{ format: "veyra-automations", version: 1, exportedAt, automations: [{ name, status, trigger, action, expires?, session?: { id, model? } }] }`. The chat ID is exported so an import can find that chat again; the chat's model is exported because a task's model lives on its chat. Run history, output, counters, `state`, automation IDs, folder paths and chat titles are not exported.
+- **Safety defaults on import:** imports go into the local server only (named in the confirmation), never a Swarm node; shell and code actions are skipped; a name already used on the server is skipped; a chat `session.get` cannot read is replaced by a new chat in the Automations project with the exported model (owner and target); everything is paused right after creation, and if pausing fails the automation is deleted and the entry reported failed; a chat created for a failed entry is removed - unless the automation could not be removed either, in which case the chat is kept with it and the entry warns it may still run.
+- **Export:** when a filter or search hides some or all rows, Export asks first; with none shown it offers only "All automations", so an empty filtered list never exports everything silently.
+- **Parsing:** the file is refused as a whole when over 5 MB, with more than 500 entries, the wrong format or a newer version; prototype keys are dropped; otherwise a bad entry is reported and skipped on its own.
+- **Proof:** `src/transfer.test.ts`; `tests/gui-page.test.mjs` "import to local server" (success, cancel, bad file, create error, pause error, cleanup error) and "an empty filtered export asks before sharing all rows".

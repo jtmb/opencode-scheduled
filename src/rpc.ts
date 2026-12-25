@@ -14,6 +14,15 @@ const pathObject = {
 export const ScheduledRpc = Rpc.define({
   id: "opencode-scheduled.paths",
   methods: {
+    readFile: {
+      input: pathObject,
+      output: {
+        type: "object",
+        properties: { parsed: { type: "string" } },
+        required: ["parsed"],
+        additionalProperties: false,
+      },
+    },
     expandPath: {
       input: pathObject,
       output: pathObject,

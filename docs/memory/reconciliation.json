@@ -1,0 +1,95 @@
+{
+  "notes": {
+    "automations-export-import": {
+      "fingerprint": "e6f313f365b87c25656f4a7c2ebe31e5a38d6deee0980f71cc20c67ca29fef96",
+      "outcome": "updated",
+      "proposal_sha256": "bf9a552c94024c6c276e0fda4672e978c70fe5d34c288c717b4fdf664f3d2b11",
+      "recorded": "2026-12-21T12:20:19+00:00"
+    },
+    "header-unread-button-stays-mounted": {
+      "fingerprint": "026e07d9e6e0027f1a779522ea7d3c7564208c7aa8c02cf0f02dde1bf4c50c3a",
+      "outcome": "updated",
+      "proposal_sha256": "ca395669c766d20800c42b9da2fa6bf07ec86a6e6ff6fecf35ec20d1935e6fa0",
+      "recorded": "2026-12-21T12:19:09+00:00"
+    },
+    "manual-run-owning-engine-and-repair-draft": {
+      "fingerprint": "43b2cfe743600bb88b366a3f21f632630bf4edf8dd8eaecf6ac5d6c96000806f",
+      "outcome": "updated",
+      "proposal_sha256": "ca395669c766d20800c42b9da2fa6bf07ec86a6e6ff6fecf35ec20d1935e6fa0",
+      "recorded": "2026-12-21T12:19:09+00:00"
+    },
+    "paused-edit-confirms-replacement-paused": {
+      "fingerprint": "2dc255e4b65affc06f4b293a298725644348b59bb00a05afafd9f374a9810c41",
+      "outcome": "updated",
+      "proposal_sha256": "ca395669c766d20800c42b9da2fa6bf07ec86a6e6ff6fecf35ec20d1935e6fa0",
+      "recorded": "2026-12-21T12:19:10+00:00"
+    },
+    "product-name-automations-native-clock-icon": {
+      "fingerprint": "5deb8cfcde133b7a8d9ef05bbff452b795ea5236ab0320cc7fdcabb63fe0ef56",
+      "outcome": "updated",
+      "proposal_sha256": "6d882c651fff2958b4a460f7e2df6ea4e42d572f5a9821d476fc9dbb436e8796",
+      "recorded": "2026-12-21T12:21:25+00:00"
+    },
+    "project-move-shell-code-rule": {
+      "fingerprint": "5e937a63216b8c76503b3f9073c46441dae8d5910fab8875fb8424ac29102934",
+      "outcome": "updated",
+      "proposal_sha256": "6d882c651fff2958b4a460f7e2df6ea4e42d572f5a9821d476fc9dbb436e8796",
+      "recorded": "2026-12-21T12:21:26+00:00"
+    },
+    "scheduled-header-manager": {
+      "fingerprint": "609722048c1c6312f393121680381df31928811331f73ef1674a3b04ad161cd5",
+      "outcome": "updated",
+      "proposal_sha256": "bf9a552c94024c6c276e0fda4672e978c70fe5d34c288c717b4fdf664f3d2b11",
+      "recorded": "2026-12-21T12:20:20+00:00"
+    },
+    "scheduled-panel-scoped-default": {
+      "fingerprint": "ab45b3f5580c33f3ea85c7f8b96134125a1feed9156c3054c957293e3734ea4b",
+      "outcome": "updated",
+      "proposal_sha256": "e563e28a2e23199e0f9f19a579bbae21c2b4fd2c739eb789334b16d160ae8aad",
+      "recorded": "2026-12-21T12:19:42+00:00"
+    },
+    "scheduled-per-task-model": {
+      "fingerprint": "71e1cc4cb152b510a29f7850d3778862caab42091b38f1b9a28153d5896ba387",
+      "outcome": "updated",
+      "proposal_sha256": "e563e28a2e23199e0f9f19a579bbae21c2b4fd2c739eb789334b16d160ae8aad",
+      "recorded": "2026-12-21T12:19:42+00:00"
+    },
+    "scheduled-spinner-only-while-running": {
+      "fingerprint": "aa8161e00f414fa1ad18d1bd17308265304d09ef5b342ed62f735c126223a8c2",
+      "outcome": "updated",
+      "proposal_sha256": "afba67339f9507ab1a11630f8efa6ca2218b86256d0c4f18b9e2c49f530a9c91",
+      "recorded": "2026-12-20T13:22:20+00:00"
+    },
+    "seen-timestamps-keyed-by-server-and-automation": {
+      "fingerprint": "6071489b3bdfd70cb93c595a6c0b5707067926f2376aed72dc03edbbe818c51d",
+      "outcome": "updated",
+      "proposal_sha256": "ca395669c766d20800c42b9da2fa6bf07ec86a6e6ff6fecf35ec20d1935e6fa0",
+      "recorded": "2026-12-21T12:19:10+00:00"
+    },
+    "shell-code-inert-preview-no-prompt-edit": {
+      "fingerprint": "5d81356cc9cdd3f0849c06998cdcc5a3d7fe3d1746d9122347454980d3092d77",
+      "outcome": "updated",
+      "proposal_sha256": "ca395669c766d20800c42b9da2fa6bf07ec86a6e6ff6fecf35ec20d1935e6fa0",
+      "recorded": "2026-12-21T12:19:11+00:00"
+    },
+    "toggle-does-not-wait-for-refresh": {
+      "fingerprint": "f61247cd515425bfe6c252cd9f0a9f482f5771b6b966cc5a57e1e47b6018c72a",
+      "outcome": "updated",
+      "proposal_sha256": "4f82384ae53d0b87ccf715c6865eead25a21f61c4991867a75cd5682ef789247",
+      "recorded": "2026-12-20T13:17:31+00:00"
+    },
+    "vf-14-automation-naming": {
+      "fingerprint": "7a0159ad17ebc78f742f192c1afb64ac5298e60517d0510df9421f9166943835",
+      "outcome": "updated",
+      "proposal_sha256": "e563e28a2e23199e0f9f19a579bbae21c2b4fd2c739eb789334b16d160ae8aad",
+      "recorded": "2026-12-21T12:19:42+00:00"
+    },
+    "visual-standard-2-6": {
+      "fingerprint": "1680df5ec6ed7aa596a81e12bd271a0203f3bab286de049d3e6072c83fe966b2",
+      "outcome": "updated",
+      "proposal_sha256": "ca395669c766d20800c42b9da2fa6bf07ec86a6e6ff6fecf35ec20d1935e6fa0",
+      "recorded": "2026-12-21T12:19:11+00:00"
+    }
+  },
+  "version": 1
+}

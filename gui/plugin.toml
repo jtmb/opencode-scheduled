@@ -1,0 +1,22 @@
+# Automations' OpenCode 2.6 GUI: a Psychoscript plugin (contract 1.21), zero-build plain .js over the compiled core
+# (lib/core.js from src/gui-core.ts). Card 12.5, plan vf-12-1 Phase 4 item 5. The panel, header button, location menu,
+# commands and no-session dialog read and write the host automation engine's HTTP API through Server.RequestAsync on
+# each connected server; the server half keeps the path expansion RPC and a bounded import-file read.
+# package.json exports "./gui-experimental" as this file.
+id = "opencode-scheduled"
+name = "Automations"
+version = "0.1.0"
+contract = "1.21"
+description = "Cron, interval and one-shot automations for OpenCode Desktop."
+entry = "init.js"
+# server-write: the path-expansion and import-file RPCs (Server.RpcAsync; contract 1.21 has no separate server-rpc).
+# workspace-write: Export saves the automations file with Workspace.SaveDownloadAsync, and Import uses the file picker.
+capabilities = [
+  "server-write",
+  "workspace-write",
+]
+
+# The legacy GUI's store (`seen`, `history`, `owned` JSON strings), kept by name so values the host carries over read.
+[[stores]]
+name = "state"
+scope = "global"

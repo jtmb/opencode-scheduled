@@ -1,287 +1,169 @@
-<p align="center">
-  <img src="assets/splice.png" width="224" height="224" alt="Splice, the house mascot: an ink-drawn cyborg with a cable braid and red accents">
-</p>
-
-<h1 align="center">OpenCode Automations</h1>
-
-<p align="center">Cron, interval and one-shot automations for OpenCode Desktop.</p>
-
-<p align="center">
-  <a href="#installation">Installation</a> ·
-  <a href="setup.md">Setup guide</a> ·
-  <a href="#documentation">Documentation</a>
-</p>
+<!-- plugin-readme: v1 ui -->
+<p align="center"><img src="assets/splice.png" width="224" height="224" alt="Splice, the house mascot: an ink-drawn cyborg with a cable braid and red accents"></p>
+<h1 align="center">Automations</h1>
+<p align="center">Cron, interval and one-shot automations for OpenCode Desktop, in a panel docked beside your chat.</p>
+<p align="center"><a href="#installation">Installation</a> · <a href="setup.md">Setup guide</a> · <a href="#features">Features</a> · <a href="#documentation">Documentation</a></p>
+<p align="center"><img src="assets/readme/hero.png" width="800" alt="Three automations in the panel beside a sample chat"></p>
 
 ---
 
-A GUI plugin for **OpenCode Desktop** that adds a docked **Automations** side
-panel for cron, interval, and one-shot tasks. This build targets the 2.4.3 GUI
-plugin packages. It wraps OpenCode's native `experimental.automations` engine;
-the plugin does not run its own scheduler and does not patch `app.asar`.
+Use the clock beside your chat to see what runs, when it runs and where the
+results go. OpenCode's own server runs the automations. The panel does not
+start a separate scheduler.
 
 ## Features
 
-- The **Automations** clock in the chat header opens the manager even when the
-  current chat has no tasks. A number beside it counts unread runs and clears
-  when you view the manager's list. Hover or focus the button to see its label.
-  The **Automations** command in the palette, its `Ctrl+Shift+S`
-  keybinding, and the panel menu open it too; **Schedule a task…** in the chat's
-  location menu and `/schedule` start a new task.
-  **Open automation chats for this session** in the command palette opens the
-  only linked chat, shows a picker for several, or shows a short hint if none
-  are linked.
-- Docked side panel in the session's side region. A dialog is used only as a
-  fallback when no session is open (Home or a draft).
-- Filters for All / Active / Paused / Done with search.
-- **This session** switch at the end of the filter strip: it starts on, so the
-  docked panel opens showing only the tasks that belong to the chat it is docked
-  in. Turn it off to see every task. It combines with the status filters and
-  search, and the tab counts follow the scope. The dialog fallback has no scope
-  switch.
-- Once, interval, and cron triggers with an explicit timezone.
-- **One chat per task**: unless a task targets the current chat, each new task
-  gets its own session in the configured Automations project.
-- **This session** as a target for a task. It is preselected when the docked
-  panel's scope switch is on (it starts on) or when `/schedule` runs in a chat;
-  otherwise a new task targets a new chat in the Automations project.
-- **Model picker** when creating a task chat, defaulting to the creating chat's
-  model.
-- **Run task** in the task screen header starts the prompt immediately, with the
-  host's busy state on the button while the chat is busy.
-- The task screen has one header bar with the task name, status, and **Run task**;
-  **Open chat**, **Pause/Resume**, **Edit**, **Duplicate**, and **Delete** are in
-  its overflow menu, and each task row in the list has the same menu, so Delete
-  and the other task actions are reachable without opening the task. A summary
-  line shows the schedule and next run, and the prompt opens as rendered
-  Markdown. The icon above it switches between the
-  rendered preview and the app's source block with its copy button. Drag the
-  lower grip to resize the scrollable preview, or focus the grip and use
-  Up/Down. **Details** opens first. **Runs** shows recent runs; select one to
-  see its output and, when the prompt and run time match a single conversation
-  turn, that turn's chat preview.
-- In the panel, the create and edit form has one header bar with a back button, a
-  scrolling body, and a fixed footer with **Cancel** and **Create task** or
-  **Save task**.
-- Task names are unique within a project. Creating a task with an existing name
-  is blocked and offers a shortcut to the existing task; scheduling the same
-  prompt in the same chat is blocked too.
-- New tasks take a name from the prompt's first line until you edit the name, so
-  repeated scheduling of the same prompt cannot silently create identical tasks.
-- Pause, resume, duplicate, edit-as-recreate, and delete. Deleting removes the
-  task's chat only when the plugin's store records that it created that chat for
-  the task, and no other task uses it; a task added to an existing chat never
-  deletes it, and neither does a same-titled chat that merely lives in the
-  configured project folder. The confirmation and toast name the chat that stays.
-- Deleting a **new child each run** task removes that task's per-run chats too,
-  after the confirmation names how many there are. The chat the task was created
-  from is not one of them; a run chat still working is kept.
-- Unread counts in the chat header, an unread dot on rows, local recent-run
-  history, last output, and a list header that names the running or due task.
-  The header button spins only while a task is actually running. Running is read
-  from the engine's own run status for the run chat, so a child run counts even
-  when this window never opened its chat; a shared chat that is merely busy with
-  someone's own turn does not count, and a run that cannot be observed is shown
-  as "run status unknown" rather than idle.
-- The UI follows the host's own components and tokens: host buttons, icon
-  buttons, menus, switches, text inputs, selects, loaders, code blocks, and
-  Markdown, with `--v2-*` color tokens so light and dark themes apply. It uses
-  underline tabs, no pills, 0.5px hairlines and the app's 440/530 text weights.
-- **Open chat** in the task menu still opens the full interactive destination
-  chat. Older runs without a recorded destination or an unambiguous match
-  show no chat preview.
+### Find a running automation
 
-## Requirements
+The panel names the running automation. **This session** starts on. Turn it
+off to search across chats. Filter by status or search for an ID, schedule,
+prompt, command or code. The header clock counts unread runs across chats;
+its hover label names running automations for the current chat only.
 
-- OpenCode Desktop with the GUI plugin API. This build targets the 2.4.3 plugin
-  packages.
-- `experimental.automations: true` in the OpenCode config.
-- A local directory for the Automations project, when a task gets its own chat
-  there. The plugin creates sessions there, but does not create the directory
-  itself.
+<p align="center"><img src="assets/readme/automations-panel.png" width="800" alt="Water plants is running while the other two automations are paused or done"></p>
+
+### Create an automation
+
+Choose **New automation** or type `/schedule` with your prompt. Pick a chat,
+a one-time, interval or cron schedule, a time zone and an optional expiry.
+A new child chat can use a model and variant of its own. An existing chat
+uses its current model.
+
+<p align="center"><img src="assets/readme/create-automation.png" width="800" alt="New automation form with a chat target, cron presets and expiry"></p>
+
+### Inspect code and arguments
+
+Open **Details** to read a prompt, code or shell command. Viewing source
+never runs it. Only prompts have **Edit** and **Duplicate**. For an active,
+non-event automation, **Run automation** asks its server to run it now.
+Use **Runs** to inspect recent outcomes and output.
+
+**Schedule** says whether the automation is active, paused, done or expired.
+**Last run** is separate, because an active automation can have failed last
+time; its row in the list then also says **Last run failed**. **Next run**
+gives the time in your time zone, or says why there is none: paused, finished,
+expired, or not reported by the server.
+
+<p align="center"><img src="assets/readme/inspect-code.png" width="800" alt="Code returning 42 with a separate JSON arguments block and expiry date"></p>
+
+### Investigate a failure
+
+**Draft a fix in a new chat** creates a chat in the automation's project and
+prepares a message with up to 2,000 characters from the end of the error.
+Review the draft before sending it. If the destination changes or the
+composer already has text, the panel leaves it alone.
+
+<p align="center"><img src="assets/readme/repair-draft.png" width="800" alt="Soil sensor offline error and the button to draft a fix"></p>
+
+## See it in action
+
+<p align="center"><img src="assets/readme/demo.gif" width="800" alt="Opening Water plants, then switching from rendered Markdown to prompt source, then the Runs tab with run 2 and its conversation"></p>
+
+These frames come from Desktop's off-screen renderer with synthetic data.
 
 ## Installation
 
-**Let your assistant handle setup.** Copy this prompt into a coding assistant
-with repository and terminal access; it is not a shell command:
-
 ```text
-Read setup.md (plugins/scheduled/setup.md in the monorepo) and the checkout's AGENTS.md when it has one: use the steps for my operating system, dry-run first, preserve my settings and permissions, leave optional Swarm off, let me choose the task directory if needed, then verify the install and show me the result.
+Read setup.md in this plugin (plugins/scheduled/setup.md in the monorepo). Preview changes first, preserve settings and permissions, check existing automations before enabling the engine, then install and verify the panel.
 ```
 
-**Prefer the terminal?** On Linux, follow [Linux setup (Arch and Ubuntu)](setup.md#linux-setup-arch-and-ubuntu).
-The public canonical repository `jtmb/opencode-scheduled` continues the original
-`chucky747/opencode-scheduled` history. For the existing Windows setup, clone it
-into the plugins folder used by your OpenCode config:
+**Prefer the terminal?** From a checkout of the plugin, with Node and Bun installed:
 
-```powershell
-git clone https://github.com/jtmb/opencode-scheduled.git `
-  "$env:USERPROFILE\.config\opencode\plugins\scheduled"
+```sh
+bun install --frozen-lockfile
+npm run verify
 ```
 
-Register it and enable the automation engine in `opencode.json`:
+Follow [the setup guide](setup.md) for registration, backup and rollback.
+
+## Usage
+
+Open **Automations** from the panel menu or use **Open automations** in the
+command palette (`Ctrl+Shift+S` on Windows). With no chat, the manager opens
+in a dialog. **Open automation chats for this session** opens a linked chat
+or lists the choices. The row menu offers pause, resume and delete where
+applicable. Read the confirmation before deleting: owned chats may also be
+removed. Editing replaces the automation and resets its run count.
+
+### Export and import automations
+
+Two buttons beside **New automation** move automations between machines and projects:
+
+- **Export automations** (download icon) saves `automations-<count>-<date>.json`. When a filter or the "This session" switch
+  hides some, it asks whether to export all of them or only the ones shown. The file holds each automation's name,
+  schedule, prompt, target, expiry and state, plus the ID of the chat it uses (so an import can find that chat
+  again) and the chat's model when known. It never holds run history, output, counters, automation IDs, folder paths
+  or chat titles.
+- **Import automations** (open-file icon) reads such a file and shows what will happen before anything is created:
+  - An automation whose name is already used here is skipped.
+  - Shell and code actions are skipped: an import never brings in commands to run. Create those by hand if you
+    trust them.
+  - An automation whose chat is not on this machine gets a new chat in the Automations project, with the exported
+    model. It never points at a missing chat.
+  - Imported automations start **paused**; resume each one when you are ready. One that cannot be paused is removed
+    again and reported, with a warning if cleanup fails.
+  - Automations are imported into this computer's own OpenCode server, named in the confirmation, never into a Swarm
+    node. When a filter or search shows none of them, Export offers only "All automations".
+
+The file format is `{ "format": "veyra-automations", "version": 1, "exportedAt", "automations": [...] }`. Files over
+5 MB or 500 automations, of another format or of a newer version are refused with the reason. A bad entry is listed
+as skipped, and the rest still import.
+
+**Moving a whole project to another Swarm machine is different.** Swarm's project move (when Swarm is installed)
+copies the project's automations through OpenCode's own automation API, not through this file or this plugin. It
+keeps each one on the project's moved chat rather than making a new one, moves code actions paused, and reports shell
+actions it cannot create (those keep running on the old machine until you recreate them by hand). Automations needs nothing from Swarm for this, and Swarm needs nothing from Automations.
+See Swarm's `docs/PROJECT-MOVE.md`, "Automation phase".
+
+### Run on another Swarm node
+
+With an optional compatible Swarm provider (`opencode-swarm.nodes` v2), pick
+**Run on** and a project on the connected node when creating a new chat.
+That server runs the automation. No second machine is needed for local use.
+
+## Configuration
+
+Merge the entry with existing settings. Do not enable a disabled automation
+engine without reviewing stored automations first.
 
 ```jsonc
 {
   "plugins": [
-    {
-      "package": "./plugins/scheduled",
-      "options": {
-        "directory": "~/Automations"
-      }
-    }
-  ],
-  "experimental": {
-    "automations": true
-  }
+    { "package": "./plugins/scheduled", "options": { "directory": "~/Automations" } }
+  ]
 }
 ```
 
-`options.directory` accepts a portable path. Use `~/Automations`,
-`~\Automations`, `%USERPROFILE%\Automations`, or `$HOME/Automations`; an absolute
-path also works. A leading `~` becomes the server user's home directory,
-`%NAME%`, `$NAME`, and `${NAME}` become environment values (case-insensitive on
-Windows, unknown variables left as written), and the result is resolved and
-normalized to forward slashes. A relative value is resolved from the server's
-working directory. An existing install keeps whatever directory it already
-configured (`~/Scheduled` for the original setup); renaming the product does not
-move it.
+`directory` sets the project folder for new automation chats. The server
+expands `~` and environment variables. Without an override, the existing
+`~/Scheduled` path is retained for compatibility; no folders are moved.
 
-The value is expanded by the plugin's server half over plugin RPC, because the
-window half has no home directory or environment of its own. Create the folder
-and register it as a project in the app (**Settings → Projects → Add project**);
-the plugin creates sessions there and names the project **Automations**. The
-create path renames the session's local project in that directory to
-**Automations** whenever its name differs, so a project previously named
-**Scheduled** or a custom-named project is renamed the next time it creates a
-task chat there.
+## Requirements
 
-Reload OpenCode:
-
-```powershell
-& "$env:LOCALAPPDATA\Programs\ai.opencode.desktop\resources\opencode-cli.exe" reload
-```
-
-After the reload, the **Automations** button appears in the chat header and
-**Automations** appears in the panel menu. The plugin adds no Settings page.
-
-## Usage
-
-1. Open a chat.
-2. Click **Automations** in the chat header to open the manager. Use the
-   **Automations** palette command or `Ctrl+Shift+S` for the same view. Use
-   **Schedule a task…** in the chat's location menu or `/schedule` to start
-   creating a task. For direct chat navigation, use **Open automation chats for
-   this session** in the command palette.
-3. Choose **New task**, enter a name and prompt, pick the target and model, and
-   choose a schedule. **This session** sends the task to the chat you are in; it
-   is preselected when the scope switch is on or when you run `/schedule` in a
-   chat.
-4. Manage the task from the panel. **Run task** in the task screen header starts
-   it immediately; **Open chat**, **Pause/Resume**, **Duplicate**, **Edit**, and
-   **Delete** are in the task screen's overflow menu and in each task row's menu.
-   **Details** opens first; **Runs** shows the output and available conversation
-   for the selected run.
-5. The panel opens with **This session** on at the end of the filter strip, so it
-   lists only the tasks that belong to the current chat. Turn it off to see every
-   task; either way it combines with the status filters and search.
-
-**Run task** sends the prompt directly to the task chat. It does not increment
-the automation's scheduled run count or last-run fields; those reflect runs by
-the automation engine.
-
-## Swarm integration (optional)
-
-When the Swarm plugin is installed and active (it provides the
-`opencode-swarm.nodes` contract, version 1), the create form's **New session**
-choice gets a **Run on** picker:
-
-- **This machine** (default) keeps today's behavior: a new chat in the
-  Automations project on this computer.
-- **Another node** asks for a **Project on <node>**. The task chat and the
-  automation are created through that server's own connection, so the task runs
-  on that node's automation engine, also while this app is closed. Its project
-  keeps its own name.
-- A node without `experimental.automations` shows **Enable
-  experimental.automations on <node>.** and the task cannot be created there.
-
-Automations defines its own copy of the contract token and does not import or
-require Swarm. Without Swarm the form looks and works exactly as before. Tasks on
-other connected servers already appear in the task list.
-
-## Build
-
-The repository includes `dist/gui-experimental.cjs` so the plugin loads without a
-build step. Rebuild after changing anything under `src/`:
-
-```powershell
-npx --yes bun install
-npx --yes bun run typecheck
-npx --yes bun test
-npx --yes bun run build
-```
-
-`npx --yes bun` fetches Bun when it is not installed; no global Bun is needed.
-
-## Limits
-
-- The GUI plugin API has no top-level sidebar registry. Entry points are the chat
-  header button, the panel menu, the **Automations** palette command and its
-  keybinding, the mobile menu entry, and the chat's location menu
-  (**Schedule a task…**, which starts a new task). The plugin adds no Settings
-  page and cannot add a row beside **Projects**.
-- A "new child each run" task creates a nested child session per run, not a new
-  top-level chat. Deleting the task removes those run chats, found in the task's
-  directory, except one the engine still reports as running.
-
-- The automation schema has no model, reasoning-effort, or worktree field. A new
-  task chat is created with the model chosen in the form; later runs use that
-  chat's current model.
-- There is no update endpoint. Editing creates the replacement first, then removes
-  the old job; if the old job cannot be removed, the replacement is rolled back.
-  Run count still resets.
-- Chat ownership is remembered in the plugin's local store on this machine. A
-  chat is deleted only when that record names it; without the record the chat is
-  kept, even when it sits in the Automations project directory under the task's
-  name. On another machine, or after that store is cleared, delete therefore
-  keeps every chat.
-- The server exposes only the last run. **Recent runs** is a local history
-  approximation.
-- The GUI plugin API does not expose the session timeline component. A run's
-  conversation in the **Runs** tab is a read-only preview from the session
-  message store and host Markdown; tool cards, the composer, and the rest of the
-  timeline stay in the real chat opened by **Open chat**.
-- Jobs run only while the OpenCode server is alive. Missed repeating slots are
-  skipped; a missed one-shot runs once when the server comes back.
-- Unattended runs can stall on tool approval. Use narrow permissions for the
-  recipient chat or a dedicated agent when running without supervision.
-- Covered by the local test harness but not yet exercised in the packaged app:
-  deleting a task from its row menu, the spinner that turns only while a task
-  runs, and the **This session** switch starting on. In Desktop 2.4.2 no
-  keyboard-only route was found that opens this panel, so these were not
-  checked there.
+- OpenCode Desktop 2.6 with Psychoscript contract 1.21 or later and the native automation engine.
+- A registered project directory for new chats and a connected server.
+- Node.js 24 and Bun for development and verification.
 
 ## Documentation
 
-- [Setup guide](setup.md) — prerequisites, dry run, applied changes, rollback and verification.
-- [Architecture](docs/ARCHITECTURE.md) — how the panel wraps the host automation engine.
-- [Swarm integration](#swarm-integration-optional) — cross-node tasks, optional and runtime-detected.
-- [Limits](#limits) — what is covered by tests and what is not yet exercised in the packaged app.
+- [Setup guide](setup.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Testing](docs/TESTING.md)
 
-## You stay in control
+## Limits
 
-The plugin does not run its own scheduler: every job is a native OpenCode
-automation, visible in the same panel and cancellable there. Pause, resume, edit,
-duplicate and delete stay in the panel, and each task runs in a chat you can
-open and read. Nothing is sent to another service. Swarm controls appear only
-when Swarm is installed.
+- The server must be running. Unattended runs may wait for tool approvals.
+- The panel records recent runs locally. The server supplies only the latest result.
+- Chat ownership is local. Without ownership records the panel keeps the chats.
+- The Swarm picker needs another connected node and is not pictured.
+- File import skips code and shell actions. Export files can contain private
+  prompts and source; keep them somewhere you trust.
 
-## License
+## Credits and licence
 
-MIT
+Automations continues the history of `chucky747/opencode-scheduled`; the public
+canonical repository is `jtmb/opencode-scheduled`. MIT licence.
 
-<p align="center">
-  <sub>Logo: <code>assets/splice.png</code> from
-  <a href="https://github.com/jtmb/computer-use">jtmb/computer-use</a>
-  (<a href="https://raw.githubusercontent.com/jtmb/computer-use/main/assets/splice.png">source</a>, MIT);
-  448×448 (56 KB) — 2× the 224×224 display size — a high-quality downscale of the 1024×1024 original.</sub>
-</p>
+Logo: `assets/splice.png` from
+[jtmb/computer-use](https://github.com/jtmb/computer-use) (MIT); 448×448, 2× the
+224×224 display size, downscaled from the 1024×1024 original.

@@ -1,71 +1,282 @@
 {
   "notes": {
+    "automations-export-import": {
+      "applied": "2026-12-22T06:02:29+00:00",
+      "note_sha256": "03a16d5dbe0ba06cf6436313b3849d7b3cd75efab533bd299097d745656e95fd",
+      "origin": "observed-result",
+      "review": {
+        "basis": "observed-result",
+        "recorded": "2026-12-22T06:02:29+00:00",
+        "reference": null
+      },
+      "sources": {
+        "README.md": "62c6af980467bc052505e0f2e1182d32d663a4cce465cacd9b600a34d9a3b8d9",
+        "gui/lib/state.js": "09f04749604cf32206a257d4db715275a50abc574d264f20811734b3511e19eb",
+        "src/transfer.test.ts": "6325d97038fcc05f93bf4c5d2b87ceb1115dce20d7baa00c824cc8bb312e5e1f",
+        "src/transfer.ts": "810f8d052b87d361f06ce16a0e6d905467b5a875247a8cac410e86b22c94e360",
+        "tests/gui-page.test.mjs": "9b14a50c368429b29ac633aa6d0c3a946df4bb19541f7a7931cb67550aaaa2fe"
+      },
+      "updated": "2026-12-20",
+      "verified": "2026-12-20"
+    },
+    "header-unread-button-stays-mounted": {
+      "applied": "2026-12-22T06:02:09+00:00",
+      "note_sha256": "b07b9d429c4882b67e7ff77c172a46a2ff9f583a0f85079a829e39ce7d97b776",
+      "origin": "tested-lesson",
+      "review": {
+        "basis": "tested-lesson",
+        "recorded": "2026-12-22T06:02:09+00:00",
+        "reference": null
+      },
+      "sources": {
+        "README.md": "62c6af980467bc052505e0f2e1182d32d663a4cce465cacd9b600a34d9a3b8d9",
+        "gui/init.js": "659777b68c3ecd8576daca2a03476243ea4e07042fdab29f510748590c282af5",
+        "tests/gui-page.test.mjs": "9b14a50c368429b29ac633aa6d0c3a946df4bb19541f7a7931cb67550aaaa2fe"
+      },
+      "updated": "2026-12-20",
+      "verified": "2026-12-20"
+    },
+    "manual-run-owning-engine-and-repair-draft": {
+      "applied": "2026-12-22T06:02:09+00:00",
+      "note_sha256": "e8021c4bb7844ffa2db796294b71834086b00298671a6fd0240696af52239892",
+      "origin": "tested-lesson",
+      "review": {
+        "basis": "tested-lesson",
+        "recorded": "2026-12-22T06:02:09+00:00",
+        "reference": "tests/gui-page.test.mjs \"manual runs use the owning engine once, never a direct chat prompt\" and \"failure repair creates only a draft in the pinned project: ready|occupied|other server|other tab|disposed\": the 1 manual case and the 5 repair cases failed before and all 33 cases passed after (docs/planning/evidence/vf-14-automations-parity-20261220/manual-before.log, repair-before.log, manual-repair-after.log)"
+      },
+      "sources": {
+        "gui/lib/api.js": "df16e69ec7ba7f592accca5d119a2d549c698a57645f64bba552039d224f58fa",
+        "gui/lib/state.js": "09f04749604cf32206a257d4db715275a50abc574d264f20811734b3511e19eb",
+        "gui/lib/views.js": "45056ea57a93115d3e971a426184e562dfdfcf456f9b420da32251b864d0fa03",
+        "tests/gui-page.test.mjs": "9b14a50c368429b29ac633aa6d0c3a946df4bb19541f7a7931cb67550aaaa2fe"
+      },
+      "updated": "2026-12-20",
+      "verified": "2026-12-20"
+    },
+    "next-run-and-last-result-are-separate": {
+      "applied": "2026-12-22T05:58:08+00:00",
+      "note_sha256": "b1c6d32683cfe9a8ebdcde60d1166734d30b740a16d6e674210f3065a6f87c4c",
+      "origin": "tested-lesson",
+      "review": {
+        "basis": "tested-lesson",
+        "recorded": "2026-12-22T05:58:08+00:00",
+        "reference": null
+      },
+      "sources": {
+        "gui/lib/views.js": "45056ea57a93115d3e971a426184e562dfdfcf456f9b420da32251b864d0fa03",
+        "tests/gui-page.test.mjs": "9b14a50c368429b29ac633aa6d0c3a946df4bb19541f7a7931cb67550aaaa2fe"
+      },
+      "updated": "2026-12-22",
+      "verified": "2026-12-22"
+    },
+    "paused-edit-confirms-replacement-paused": {
+      "applied": "2026-12-22T06:02:09+00:00",
+      "note_sha256": "e39d2f2ff05e9538eb2d27c4b3265342d8987f1906377256848e5ad7aa42a165",
+      "origin": "tested-lesson",
+      "review": {
+        "basis": "tested-lesson",
+        "recorded": "2026-12-22T06:02:09+00:00",
+        "reference": "tests/gui-page.test.mjs \"paused remote edit preserves the saved variant\": the 4 new tests failed before the fix and 18 passed after"
+      },
+      "sources": {
+        "gui/lib/state.js": "09f04749604cf32206a257d4db715275a50abc574d264f20811734b3511e19eb",
+        "tests/gui-page.test.mjs": "9b14a50c368429b29ac633aa6d0c3a946df4bb19541f7a7931cb67550aaaa2fe"
+      },
+      "updated": "2026-12-20",
+      "verified": "2026-12-20"
+    },
     "product-name-automations-native-clock-icon": {
-      "applied": "2026-12-02T04:32:36+00:00",
-      "note_sha256": "e5ba534d3d89f9340241adc18409927a58fc170889ea248a49c2f32fc2b61527",
+      "applied": "2026-12-22T06:02:18+00:00",
+      "note_sha256": "20254540c1039eaced518c6948bbb91f34f26da1cd59d4ffbac91333e08095f1",
       "origin": "user-instruction",
       "review": {
         "basis": "user-instruction",
-        "recorded": "2026-12-02T04:32:36+00:00",
+        "recorded": "2026-12-22T06:02:18+00:00",
         "reference": "Owner request 2026-12-01: rename Scheduled to Automations and use the same icon as automations in the sidebar"
       },
       "sources": {
-        "README.md": "4dd17906582c784de24d69b55f0151e9db697e7641c8ec9ce4e54f6220048d7d",
-        "package.json": "c56ccc3c87a6617e4ee5e0469b8d62034d3389a83d91ae9d69c31c2a4727fc0e",
-        "src/gui.tsx": "248dc133eb96a43d022cb35a5d02ae3b0a7ebbfde1a3237b6beeba14b145ba8f"
+        "README.md": "62c6af980467bc052505e0f2e1182d32d663a4cce465cacd9b600a34d9a3b8d9",
+        "gui/init.js": "659777b68c3ecd8576daca2a03476243ea4e07042fdab29f510748590c282af5",
+        "package.json": "7df0ec6db26dded85ed93983ec9e9a8d30f0958359c3908f8489395e81aabd79",
+        "src/rpc.ts": "a55b78b5ae1f7d995fe3acc4f99fb303350b15a2ea3972b459bd89e9ae8c6c88"
       },
-      "updated": "2026-12-01",
-      "verified": "2026-12-01"
+      "updated": "2026-12-20",
+      "verified": "2026-12-20"
+    },
+    "project-move-shell-code-rule": {
+      "applied": "2026-12-22T06:02:18+00:00",
+      "note_sha256": "98734d4fef440621ec2fbbbb7fda64c8f33a84619b21cee3f4437a4c92e028af",
+      "origin": "user-instruction",
+      "review": {
+        "basis": "user-instruction",
+        "recorded": "2026-12-22T06:02:18+00:00",
+        "reference": "veyra-core card 06 owner answers, comment mxt3r2fy-7-cm86fp on card 06.1 (mxs0crkp-z-wtaere): shell/code automations move paused; card 06.6 plan item 2"
+      },
+      "sources": {
+        "README.md": "62c6af980467bc052505e0f2e1182d32d663a4cce465cacd9b600a34d9a3b8d9",
+        "docs/ARCHITECTURE.md": "2c3c8f3d2b6a7ad85aa03cb2845192f1c7e4caf6476715f3667c67753add267c",
+        "src/transfer.ts": "810f8d052b87d361f06ce16a0e6d905467b5a875247a8cac410e86b22c94e360"
+      },
+      "updated": "2026-12-19",
+      "verified": "2026-12-19"
     },
     "scheduled-header-manager": {
-      "applied": "2026-11-28T18:09:36+00:00",
-      "note_sha256": "cb55b4185b065a11dd8e1a2d9057d722693991dec8bd77a0f14f902f98cd60eb",
-      "origin": "user-instruction",
+      "applied": "2026-12-22T06:02:29+00:00",
+      "note_sha256": "fbaea53ab2659bd339b23ecf3aa348e1c098656f5bc60aca206fa2fca85a6a7f",
+      "origin": "observed-result",
       "review": {
-        "basis": "user-instruction",
-        "recorded": "2026-11-28T18:09:36+00:00",
-        "reference": "Re-verified 2026-11-28: disambiguated the panel menu entry point against the current source"
+        "basis": "observed-result",
+        "recorded": "2026-12-22T06:02:29+00:00",
+        "reference": null
       },
       "sources": {
-        "README.md": "61db7d35dee2b0270c76264ffc007392908a8a3ac00238eff504f8a8507890b5",
-        "src/gui.tsx": "347b97f45cd7b867066ca07e8d86f56c69b74beae134e468ce265914613eeff3",
-        "tests/gui_harness.test.mjs": "3e1143714d3889a18b259127474adce5e032187a49451fac36f25212c026b7df"
+        "README.md": "62c6af980467bc052505e0f2e1182d32d663a4cce465cacd9b600a34d9a3b8d9",
+        "gui/init.js": "659777b68c3ecd8576daca2a03476243ea4e07042fdab29f510748590c282af5",
+        "tests/gui-page.test.mjs": "9b14a50c368429b29ac633aa6d0c3a946df4bb19541f7a7931cb67550aaaa2fe"
       },
-      "updated": "2026-11-28",
-      "verified": "2026-11-28"
+      "updated": "2026-12-20",
+      "verified": "2026-12-20"
     },
     "scheduled-panel-scoped-default": {
-      "applied": "2026-11-28T18:12:03+00:00",
-      "note_sha256": "1e08b276b7276936ad51ecd53cdc5258fa2a983132a727eacfc50e55c884afb7",
+      "applied": "2026-12-22T06:02:18+00:00",
+      "note_sha256": "325aba4a632fa0bbbef3da75bbf017f972189963cd175c168544758546c602ba",
       "origin": "user-instruction",
       "review": {
         "basis": "user-instruction",
-        "recorded": "2026-11-28T18:12:03+00:00",
-        "reference": "Re-verified 2026-11-28 after the documentation sweep; README hash refreshed"
+        "recorded": "2026-12-22T06:02:18+00:00",
+        "reference": "tests/gui-refresh.test.mjs migrated header test drives the scope switch and visible-row unread clearing; docs/TESTING.md records the legacy harness as tests/legacy-solid-harness.mjs"
       },
       "sources": {
-        "README.md": "61db7d35dee2b0270c76264ffc007392908a8a3ac00238eff504f8a8507890b5",
-        "src/gui.tsx": "347b97f45cd7b867066ca07e8d86f56c69b74beae134e468ce265914613eeff3",
-        "tests/gui_harness.test.mjs": "3e1143714d3889a18b259127474adce5e032187a49451fac36f25212c026b7df"
+        "README.md": "62c6af980467bc052505e0f2e1182d32d663a4cce465cacd9b600a34d9a3b8d9",
+        "gui/lib/state.js": "09f04749604cf32206a257d4db715275a50abc574d264f20811734b3511e19eb",
+        "gui/lib/views.js": "45056ea57a93115d3e971a426184e562dfdfcf456f9b420da32251b864d0fa03"
       },
-      "updated": "2026-11-28",
-      "verified": "2026-11-28"
+      "updated": "2026-12-20",
+      "verified": "2026-12-20"
+    },
+    "scheduled-per-task-model": {
+      "applied": "2026-12-22T06:02:18+00:00",
+      "note_sha256": "f508e3c22f4faa9c90d9b450d3f1996562094d4d8b5e28311fceb5784975c10c",
+      "origin": "user-instruction",
+      "review": {
+        "basis": "user-instruction",
+        "recorded": "2026-12-22T06:02:18+00:00",
+        "reference": null
+      },
+      "sources": {
+        "README.md": "62c6af980467bc052505e0f2e1182d32d663a4cce465cacd9b600a34d9a3b8d9",
+        "docs/planning/evidence/live-dispatch-20261214.json": "30bcd17b43e98438579a9fa68105299def8273c5d6e2122b01b446a680f62845",
+        "gui/lib/state.js": "09f04749604cf32206a257d4db715275a50abc574d264f20811734b3511e19eb",
+        "tests/gui-page.test.mjs": "9b14a50c368429b29ac633aa6d0c3a946df4bb19541f7a7931cb67550aaaa2fe",
+        "tests/live-dispatch.mjs": "5d6dd2e302c2e4b34b4cd36b8616fee57928620d90df0ab94e0c9c7253f05ce1"
+      },
+      "updated": "2026-12-20",
+      "verified": "2026-12-20"
     },
     "scheduled-spinner-only-while-running": {
-      "applied": "2026-11-28T18:01:45+00:00",
-      "note_sha256": "c6fea42541f59d710d6bb538daf0757ecbac2eb34abb427dd53e9c5764a1545c",
+      "applied": "2026-12-22T01:05:47+00:00",
+      "note_sha256": "9321d15f57cf43d2a705d0efb1ba6ebedeb322f570b75e399430c073378e32a6",
+      "origin": "observed-result",
+      "review": {
+        "basis": "observed-result",
+        "recorded": "2026-12-22T01:05:47+00:00",
+        "reference": "tests/gui-refresh.test.mjs migrated header test (immediate open, 2 to 1 to 0 unread with the session switch, spinner starts and stops); docs/TESTING.md records the legacy harness as tests/legacy-solid-harness.mjs"
+      },
+      "sources": {
+        "gui/init.js": "659777b68c3ecd8576daca2a03476243ea4e07042fdab29f510748590c282af5",
+        "gui/lib/core.js": "26bc375579b091775865c46b7796699b370cc345b0b7c4422bcfa8ef52f878dc",
+        "gui/lib/state.js": "09f04749604cf32206a257d4db715275a50abc574d264f20811734b3511e19eb",
+        "tests/gui-refresh.test.mjs": "73c77a30549a4c14c4a4346b3c80ed57cbd351ad735b6d5169ec57acbfde55d6"
+      },
+      "updated": "2026-12-20",
+      "verified": "2026-12-20"
+    },
+    "seen-timestamps-keyed-by-server-and-automation": {
+      "applied": "2026-12-22T06:02:09+00:00",
+      "note_sha256": "dc1b92bcaedb7ea086f557c7d7c17b14966c5ebbb66dc73dd1887b8b8816ada7",
+      "origin": "tested-lesson",
+      "review": {
+        "basis": "tested-lesson",
+        "recorded": "2026-12-22T06:02:09+00:00",
+        "reference": "tests/gui-refresh.test.mjs \"reading one run does not acknowledge the same ID on another server\": the test failed before (unread 0 instead of 1) and passed after"
+      },
+      "sources": {
+        "gui/lib/state.js": "09f04749604cf32206a257d4db715275a50abc574d264f20811734b3511e19eb",
+        "gui/lib/views.js": "45056ea57a93115d3e971a426184e562dfdfcf456f9b420da32251b864d0fa03",
+        "src/gui-helpers.ts": "276211bbe925e4323cd797ee737665a60df3295ea5f6aefb99598ce0cfc35970"
+      },
+      "updated": "2026-12-20",
+      "verified": "2026-12-20"
+    },
+    "shell-code-inert-preview-no-prompt-edit": {
+      "applied": "2026-12-22T06:02:09+00:00",
+      "note_sha256": "6a8eed5a9028bb23568595879701d2846dbe23ccb910b2a1f7b819c88ebad5a5",
+      "origin": "tested-lesson",
+      "review": {
+        "basis": "tested-lesson",
+        "recorded": "2026-12-22T06:02:09+00:00",
+        "reference": "tests/gui-page.test.mjs \"Code is identified in the list and displayed as inert text in details\" and \"Shell command is identified in the list and displayed as inert text in details\": the 2 new cases failed before and passed after (docs/planning/evidence/vf-14-automations-parity-20261220/actions-before.log, actions-after.log)"
+      },
+      "sources": {
+        "gui/lib/state.js": "09f04749604cf32206a257d4db715275a50abc574d264f20811734b3511e19eb",
+        "gui/lib/views.js": "45056ea57a93115d3e971a426184e562dfdfcf456f9b420da32251b864d0fa03",
+        "tests/gui-page.test.mjs": "9b14a50c368429b29ac633aa6d0c3a946df4bb19541f7a7931cb67550aaaa2fe"
+      },
+      "updated": "2026-12-20",
+      "verified": "2026-12-20"
+    },
+    "toggle-does-not-wait-for-refresh": {
+      "applied": "2026-12-22T01:04:36+00:00",
+      "note_sha256": "32de989a894aba70601a9dbdc2ff55c7cb0ae0fdd8620378ce92df7438eb82a0",
+      "origin": "tested-lesson",
+      "review": {
+        "basis": "tested-lesson",
+        "recorded": "2026-12-22T01:04:36+00:00",
+        "reference": "card 11 (mxs0py7r-1u-2yqtq1); evidence docs/planning/evidence/vf-11-sidepanel-20261218/before-after.log in the monorepo"
+      },
+      "sources": {
+        "docs/ARCHITECTURE.md": "2c3c8f3d2b6a7ad85aa03cb2845192f1c7e4caf6476715f3667c67753add267c",
+        "gui/lib/core.js": "26bc375579b091775865c46b7796699b370cc345b0b7c4422bcfa8ef52f878dc",
+        "gui/lib/state.js": "09f04749604cf32206a257d4db715275a50abc574d264f20811734b3511e19eb"
+      },
+      "updated": "2026-12-20",
+      "verified": "2026-12-20"
+    },
+    "vf-14-automation-naming": {
+      "applied": "2026-12-22T06:02:18+00:00",
+      "note_sha256": "3907312a8a946a9a409be0301643738fa0d1b093a0e7c80d582ff69dc3dadba6",
       "origin": "user-instruction",
       "review": {
         "basis": "user-instruction",
-        "recorded": "2026-11-28T18:01:45+00:00",
-        "reference": "Re-verified 2026-11-28 against current sources; owner documentation sweep"
+        "recorded": "2026-12-22T06:02:18+00:00",
+        "reference": "VF-14 owner naming requirement, card mxt1nwzh-b0-76umwc"
       },
       "sources": {
-        "src/gui.tsx": "347b97f45cd7b867066ca07e8d86f56c69b74beae134e468ce265914613eeff3",
-        "tests/gui_harness.test.mjs": "3e1143714d3889a18b259127474adce5e032187a49451fac36f25212c026b7df"
+        "gui/lib/state.js": "09f04749604cf32206a257d4db715275a50abc574d264f20811734b3511e19eb",
+        "gui/lib/views.js": "45056ea57a93115d3e971a426184e562dfdfcf456f9b420da32251b864d0fa03",
+        "src/transfer.ts": "810f8d052b87d361f06ce16a0e6d905467b5a875247a8cac410e86b22c94e360",
+        "tests/automation-naming.test.mjs": "e3b32a75c7e9e4e270af1e1e0a48d82340beca599d90368180ef026824d8e233"
       },
-      "updated": "2026-11-28",
-      "verified": "2026-11-28"
+      "updated": "2026-12-20",
+      "verified": "2026-12-20"
+    },
+    "visual-standard-2-6": {
+      "applied": "2026-12-22T06:02:09+00:00",
+      "note_sha256": "032784011aa153d7edaed04b3cda962655dc773d098f9583f5525479a077b00d",
+      "origin": "tested-lesson",
+      "review": {
+        "basis": "tested-lesson",
+        "recorded": "2026-12-22T06:02:09+00:00",
+        "reference": "Visual standard review 2026-12-21, repository-root docs/planning/evidence/vf-12-5-remaining-2-6-20261218/visual-standard/automations/review.md"
+      },
+      "sources": {
+        "gui/lib/ui.js": "7b403417c99d2a07a9e94f58290b8e40fe2568ea559249a3588473f5ee04ec5e",
+        "gui/lib/views.js": "45056ea57a93115d3e971a426184e562dfdfcf456f9b420da32251b864d0fa03",
+        "tests/gui-page.test.mjs": "9b14a50c368429b29ac633aa6d0c3a946df4bb19541f7a7931cb67550aaaa2fe"
+      },
+      "updated": "2026-12-21",
+      "verified": "2026-12-21"
     }
   },
   "version": 1
