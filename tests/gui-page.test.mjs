@@ -4,7 +4,145 @@ import { fileURLToPath } from "node:url"
 import { createHost, textOf, findByKey, fire } from "./psychoscript-host.cjs"
 import { createScheduled } from "../gui/lib/state.js"
 
-function remoteForm(catalog, editing, rejectPause = false) {
+for (const failure of ["task", "chat", "shared"]) {
+  test(`delete automation: ${failure}`, async () => {
+    const row = { id:"aut_old", key:"local\0aut_old", server:"local", name:"Demo",
+      sessionID:"ses_demo", action:{type:"prompt",to:{session:"ses_demo"}} }
+    const deletes = [], messages = [], reads = [], questions = []
+    let data = { owned:JSON.stringify({[row.key]:row.sessionID}) }
+    const app = createScheduled({
+      Servers:{List:()=>[{key:"local",isLocal:true}]},
+      Store:{Value:()=>({Get:()=>data,Set:v=>{data=v}})},
+      Toast:{Show:m=>messages.push(m)}, Dialog:{ConfirmAsync:async q=>{questions.push(q);return true}},
+      Server:{RequestAsync:async(method,path)=>{
+        if (method === "GET") reads.push(path)
+        if (method === "DELETE") {
+          const kind = path.includes("ses_demo") ? "chat" : "task"
+          deletes.push(kind)
+          if (kind === failure) return {ok:false,status:503}
+        }
+        return {ok:true,status:200,json:[]}
+      }},
+    }, {})
+    app.rows = [row]
+    if (failure === "shared") app.rows.push({...row,id:"aut_other",key:"local\0aut_other"})
+    await app.deleteRow(row)
+    assert.equal(reads.includes("/api/experimental/automation"), failure !== "task")
+    assert.match(questions[0].body, failure === "shared" ? /another automation/ : /chat and messages/)
+    if (failure === "shared") assert.equal(messages[0].description, "The shared chat was kept.")
+    assert.deepEqual(deletes, failure === "chat" ? ["task","chat"] : ["task"])
+    assert.equal(app.rows.includes(row), failure === "task")
+    assert.match(messages[0].title, failure === "task" ? /Could not delete/ : /Automation deleted/)
+    if (failure === "chat") assert.match(messages[0].description, /ses_demo.*manually/)
+  })
+}
+
+// Owner report 2026-12-29: `Remote plugin cannot target server "local"` was the whole panel in a chat on another
+// machine, so its automations could not be seen or deleted. Desktop 2.6 answers so for every server but the copy's own.
+function remoteCopy(own, options = {}) {
+  const calls = [], messages = []
+  let rows = [{ id: "aut_far", name: "Nightly", status: "active", trigger: { type: "every", every: "1h" }, runCount: 0,
+    directory: "/work/app", sessionID: "ses_far", action: { type: "prompt", to: { session: "ses_far" } } }]
+  const app = createScheduled({
+    Servers: { List: () => [{ key: "local", name: "Desk", isLocal: true, state: "ready" },
+      { key: "https://far.example", name: "Laptop", isLocal: false, state: "ready", current: true }] },
+    Toast: { Show: m => messages.push(m) }, Dialog: { ConfirmAsync: async () => true },
+    Server: { RequestAsync: async (method, path, body, opts) => {
+      if (opts.server !== own) return { ok: false, status: 0, error: `Remote plugin cannot target server "${opts.server}"` }
+      calls.push({ method, path, server: opts.server })
+      if (options.fails) return { ok: false, status: 503 }
+      if (method === "DELETE" && path.includes("aut_far")) rows = []
+      return { ok: true, status: 200, json: path === "/api/experimental/automation" ? { data: rows } : { data: {} } }
+    } },
+  }, {})
+  return { app, calls, messages }
+}
+
+test("in a chat on another machine the panel lists and deletes that machine's automations", async () => {
+  const { app, calls, messages } = remoteCopy("https://far.example")
+  await app.load()
+  assert.equal(app.error, undefined, "servers this copy may not reach are not an error")
+  assert.deepEqual(app.rows.map(r => [r.id, r.server, r.multiServer]), [["aut_far", "https://far.example", false]])
+  assert.equal(app.scheduledServer().id, "https://far.example", "new automations go to the reachable machine")
+  assert.equal(app.canReach("local"), false)
+  await app.deleteRow(app.rows[0])
+  assert.deepEqual(calls.filter(c => c.method === "DELETE"),
+    [{ method: "DELETE", path: "/api/experimental/automation/aut_far", server: "https://far.example" }])
+  assert.deepEqual(app.rows, [])
+  assert.equal(app.error, undefined)
+  assert.equal(messages[0].title, "Automation deleted")
+})
+
+test("that machine's own failure is what shows, not the refusal of another server", async () => {
+  const { app } = remoteCopy("https://far.example", { fails: true })
+  await app.load()
+  assert.match(app.error, /503/)
+})
+
+test("a refusal that ends brings the server back at the next load", async () => {
+  let own = "https://far.example"
+  const app = createScheduled({
+    Servers: { List: () => [{ key: "local", isLocal: true, state: "ready" }, { key: "https://far.example", state: "ready" }] },
+    Server: { RequestAsync: async (method, path, body, { server }) => {
+      if (own && server !== own) throw Error(`Remote plugin cannot target server "${server}"`)
+      return { ok: true, json: [{ ...sample, id: "aut_" + (server === "local" ? "desk" : "far") }] }
+    } },
+  }, {})
+  await app.load()
+  assert.deepEqual(app.rows.map(r => r.id), ["aut_far"], "a rejected call is the same refusal")
+  assert.equal(app.canReach("unknown"), false)
+  own = undefined
+  await app.load()
+  assert.deepEqual(app.rows.map(r => r.id).sort(), ["aut_desk", "aut_far"])
+  assert.equal(app.scheduledServer().id, "local")
+})
+
+for (const action of ["import", "create"]) {
+  test(`${action} before the first load goes to the machine the chat is on`, async () => {
+    const writes = [], questions = []
+    const editors = {}
+    for (const field of ["name", "prompt", "tz", "onceAt", "everyN", "cron", "expires", "search"]) {
+      let text = ""
+      editors[field] = { Text: () => text, SetText: value => { text = value } }
+    }
+    const app = createScheduled({
+      Servers: { List: () => [{ key: "local", name: "Desk", isLocal: true, state: "ready" }, { key: "far", name: "Laptop", state: "ready" }] },
+      Workspace: { PickFileAsync: async () => ["sample.json"], ReadFileAsync: async () => ({
+        text: JSON.stringify({ format: "veyra-automations", version: 1, automations: [sample] }) }) },
+      Dialog: { ConfirmAsync: async q => { questions.push(q.body); return true } }, Toast: { Show() {} },
+      Server: { IsLocal: () => false, RequestAsync: async (method, path, body, { server }) => {
+        if (method !== "GET") writes.push([server, method, path])
+        if (server !== "far") return { ok: false, status: 0, error: `Remote plugin cannot target server "${server}"` }
+        if (method === "GET") return path.includes("/session/") ? { ok: false, status: 404 } : { ok: true, json: [] }
+        return { ok: true, json: { id: path === "/api/session" ? "ses_new" : "aut_new" } }
+      } },
+    }, editors)
+    try {
+      app.configureDirectory("/work/sample")
+      if (action === "import") {
+        await app.importNow(app.panel)
+        assert.match(questions[0], /^Into Laptop \(the machine this chat is on\)\./)
+      } else {
+        app.startCreate(app.panel, undefined, undefined, { prompt: "Check soil" })
+        app.chooseTargetMode(app.panel, "new")
+        editors.name.SetText("Garden")
+        app.panel.form.scheduleMode = "cron"
+        editors.cron.SetText("0 9 * * *")
+        await app.submitForm(app.panel)
+      }
+      assert.deepEqual(writes.slice(0, 2), [["far", "POST", "/api/session"], ["far", "POST", "/api/experimental/automation"]], app.panel.form?.error)
+      assert.ok(writes.every(w => w[0] === "far"))
+    } finally { app.dispose() }
+  })
+}
+
+test("a copy refused everywhere says so in plain words", async () => {
+  const { app } = remoteCopy("https://gone.example")
+  await app.load()
+  assert.equal(app.error, "This machine's automations could not be reached.")
+})
+
+function remoteForm(catalog, editing, rejectPause = false, copy) {
   const calls = []
   const chat = { id: "ses_remote", server: "lab", directory: "/work/rose garden" }
   const editors = {}
@@ -23,12 +161,26 @@ function remoteForm(catalog, editing, rejectPause = false) {
     } },
   }, editors)
   app.setPanelProps(chat.id, chat.directory, true)
-  app.startCreate(app.panel, editing, undefined, { sessionId: chat.id, preferCurrent: true, prompt: "Check soil" })
+  app.startCreate(app.panel, editing, copy, { sessionId: chat.id, preferCurrent: true, prompt: "Check soil" })
   app.chooseTargetMode(app.panel, "child")
   editors.name.SetText("Garden")
   app.panel.form.scheduleMode = "cron"
   editors.cron.SetText("0 9 * * *")
   return { app, calls, chat }
+}
+
+for (const subagent of ["Reviewer", "general"]) for (const copy of [false,true]) {
+  test(`saved child ${subagent} survives ${copy ? "duplicate" : "edit"}`, async () => {
+    const to = {subagent,model:"demo/rose#fast"}
+    const row = {...sample, id:"aut_old", key:"lab\0aut_old", server:"lab", sessionID:"ses_remote", directory:"/work/rose garden",
+      action:{type:"prompt", prompt:"Check soil", to}}
+    const {app,calls} = remoteForm(()=>({ok:true,json:{data:[]}}),copy ? undefined : row,false,copy ? row : undefined)
+    try {
+      await app.submitForm(app.panel)
+      assert.deepEqual(calls.find(c=>c.method==="POST")?.body.action.to,to)
+      assert.equal(calls.some(c=>c.method==="DELETE"),!copy)
+    } finally { app.dispose() }
+  })
 }
 
 for (const scenario of ["listed", "offline", "missing", "pause refused"]) {
@@ -112,6 +264,54 @@ test("resume targets only the remote copy when automation IDs collide", async ()
 
 const sample = { name: "Water plants", status: "active", trigger: { type: "every", every: "1 hour" },
   action: { type: "prompt", prompt: "Check soil", to: { session: "ses_old" } } }
+
+for (const mode of ["empty", "runs", "shared", "user"]) {
+  test(`child parent after import and reopen: ${mode}`, async () => {
+    const task = {...sample, action:{...sample.action,to:{subagent:"Reviewer"}}}
+    const parent = "ses_parent"
+    const runs = mode === "empty" ? [] : ["ses_aut_test_1","ses_aut_test_2"]
+    let data = {}, saved
+    const messages = [], questions = [], deleted = []
+    const services = {
+      Servers:{List:()=>[{key:"local",isLocal:true}]},
+      Store:{Value:()=>({Get:()=>data,Set:v=>{data=v}})},
+      Workspace:{PickFileAsync:async()=>["demo.json"],ReadFileAsync:async()=>({
+        text:JSON.stringify({format:"veyra-automations",version:1,automations:[task]})})},
+      Dialog:{ConfirmAsync:async q=>{questions.push(q.body);return true}},
+      Toast:{Show:m=>messages.push(m)},
+      Server:{RequestAsync:async(method,path,body)=>{
+        if (method === "DELETE") {
+          deleted.push(path)
+          if (path.endsWith("/aut_test")) saved = undefined
+        }
+        if (method === "POST" && path === "/api/session") return {ok:true,json:{id:parent}}
+        if (method === "POST" && path.endsWith("automation")) saved = body
+        if (method === "GET" && path.includes("/automation") && saved)
+          return {ok:true,json:[{...saved,id:"aut_test",sessionID:parent,status:"paused",directory:"/work/sample"}]}
+        if (method === "GET") return {ok:true,json:path.startsWith("/api/session?")
+          ? runs.map(id=>({id})) : []}
+        return {ok:true,json:{id:"aut_test"}}
+      }},
+    }
+    const first = createScheduled(services,{})
+    first.configureDirectory("/work/sample")
+    await first.importNow(first.panel)
+    assert.equal(saved.action.to.subagent,"Reviewer")
+    const row = {...task,id:"aut_test",key:"local\0aut_test",server:"local",sessionID:parent,
+      runCount:runs.length,lastOutput:runs.at(-1)}
+    if (mode === "user") data = {}
+    const app = createScheduled(services,{})
+    app.rows = [row]
+    if (mode === "shared") app.rows.push({...row,id:"aut_two",key:"local\0aut_two",lastOutput:undefined})
+    assert.equal(app.ownsChat(row),mode !== "user")
+    await app.deleteRow(row)
+    assert.match(questions.at(-1),/parent chat/i)
+    if (mode === "shared") assert.match(questions.at(-1),/shared parent chat/i)
+    else if (mode !== "user") assert.match(questions.at(-1),/created on import/)
+    assert.match(messages.at(-1).description,/parent chat/i)
+    assert.deepEqual(deleted,["/api/experimental/automation/aut_test",...runs.map(id=>`/api/session/${id}`)])
+  })
+}
 
 for (const outcome of ["success", "cancel", "bad-file", "create-error", "pause-error", "cleanup-error"]) {
   test(`import to local server: ${outcome}`, async () => {
@@ -493,5 +693,340 @@ test("Automations registers a panel, fallback dialog and named icon-only header"
     assert.equal(header.props.label, header.props.help)
   } finally {
     host.dispose()
+  }
+})
+
+// Audit card my3zkk2k-56-iiwc7p: a seconds interval survives an edit and a duplicate; an interval the form cannot
+// show is refused before any write instead of being replaced by the form's placeholder.
+function intervalForm(row, copy) {
+  const calls = []
+  const chat = { id: "ses_remote", server: "lab", directory: "/work/rose garden" }
+  const editors = {}
+  for (const field of ["name", "prompt", "tz", "onceAt", "everyN", "cron", "expires", "search"]) {
+    let text = ""
+    editors[field] = { Text: () => text, SetText: value => { text = value } }
+  }
+  const app = createScheduled({
+    Servers: { List: () => [{ key: "local", isLocal: true }, { key: "lab" }] },
+    Sessions: { Routed: () => chat, Get: () => chat },
+    Server: { RequestAsync: async (method, path, body, options) => {
+      calls.push({ method, path, body, ...options })
+      return { ok: true, json: method === "POST" ? { id: "aut_new" } : [] }
+    } },
+  }, editors)
+  app.setPanelProps(chat.id, chat.directory, true)
+  app.startCreate(app.panel, row, copy, { sessionId: chat.id })
+  return { app, calls, editors }
+}
+const timed = (every) => ({ ...sample, id: "aut_old", key: "lab\0aut_old", server: "lab", sessionID: "ses_remote", status: "paused",
+  directory: "/work/rose garden", trigger: { type: "every", every }, action: { type: "prompt", prompt: "Check soil" } })
+
+test("editing only the title of a 90-second task keeps 90 seconds", async () => {
+  const { app, calls, editors } = intervalForm(timed("90 seconds"))
+  try {
+    assert.equal(app.panel.form.everyUnit, "seconds")
+    assert.equal(editors.everyN.Text(), "90")
+    editors.name.SetText("Water plants, renamed")
+    await app.submitForm(app.panel)
+    const writes = calls.filter(c => c.method !== "GET")
+    assert.equal(writes[0]?.body.trigger.every, "90 seconds", app.panel.form?.error)
+    assert.equal(writes[0].body.name, "Water plants, renamed")
+  } finally { app.dispose() }
+})
+
+test("duplicating a 90-second task keeps 90 seconds", async () => {
+  const { app, calls } = intervalForm(undefined, timed("90 seconds"))
+  try {
+    await app.submitForm(app.panel)
+    const writes = calls.filter(c => c.method !== "GET")
+    assert.equal(writes[0]?.body.trigger.every, "90 seconds", app.panel.form?.error)
+    assert.match(writes[0].body.name, /copy$/)
+  } finally { app.dispose() }
+})
+
+for (const every of ["1.5 hours", "2 weeks", "0 minutes"]) {
+  test(`an interval the form cannot show (${every}) is refused before any write, then saved once chosen again`, async () => {
+    const { app, calls, editors } = intervalForm(timed(every))
+    try {
+      editors.name.SetText("Renamed")
+      await app.submitForm(app.panel)
+      assert.equal(calls.filter(c => c.method !== "GET").length, 0)
+      assert.match(app.panel.form.error, new RegExp(`This automation repeats every "${every.replace(".", "\\.")}", which this form cannot show`))
+      app.setEveryUnit(app.panel, "minutes")
+      editors.everyN.SetText("30")
+      await app.submitForm(app.panel)
+      const writes = calls.filter(c => c.method !== "GET")
+      assert.equal(writes[0]?.body.trigger.every, "30 minutes", app.panel.form?.error)
+    } finally { app.dispose() }
+  })
+}
+
+for (const [stored, sent] of [["1 second", "1 seconds"], ["90 Seconds", "90 seconds"], ["090 seconds", "90 seconds"]]) {
+  test(`a title-only edit of "${stored}" keeps it in seconds`, async () => {
+    const { app, calls, editors } = intervalForm(timed(stored))
+    try {
+      assert.equal(app.panel.form.everyUnit, "seconds")
+      editors.name.SetText("Renamed")
+      await app.submitForm(app.panel)
+      assert.equal(calls.filter(c => c.method !== "GET")[0]?.body.trigger.every, sent, app.panel.form?.error)
+    } finally { app.dispose() }
+  })
+}
+
+for (const every of ["1.5 hours", ""]) {
+  test(`retyping 1 hour after an unsupported interval (${every || "empty"}) saves 1 hour`, async () => {
+    const { app, calls, editors } = intervalForm(timed(every))
+    try {
+      assert.equal(app.panel.form.everyUnsupported, every || "no interval")
+      // Desktop reports the form's own fill-in after seeding: the placeholder text, which is not an edit.
+      app.onEditorChanged("everyN")
+      assert.equal(app.panel.form.everyUnsupported, every || "no interval")
+      editors.everyN.SetText("")
+      app.onEditorChanged("everyN")
+      editors.everyN.SetText("1")
+      app.onEditorChanged("everyN")
+      assert.equal(app.panel.form.everyUnsupported, undefined)
+      await app.submitForm(app.panel)
+      assert.equal(calls.filter(c => c.method !== "GET")[0]?.body.trigger.every, "1 hours", app.panel.form?.error)
+    } finally { app.dispose() }
+  })
+}
+
+test("an unsupported interval does not block switching the schedule to cron", async () => {
+  const { app, calls, editors } = intervalForm(timed("2 weeks"))
+  try {
+    app.setScheduleMode(app.panel, "cron")
+    editors.cron.SetText("0 9 * * 1")
+    await app.submitForm(app.panel)
+    const trigger = calls.filter(c => c.method !== "GET")[0]?.body.trigger
+    assert.equal(trigger?.type, "cron", app.panel.form?.error)
+    assert.equal(trigger.cron, "0 9 * * 1")
+  } finally { app.dispose() }
+})
+
+test("the drawn edit form offers Seconds, shows 90 seconds, and hints at an interval it cannot show", async () => {
+  for (const [every, unit, hint] of [["90 seconds", "seconds", false], ["2 weeks", "hours", true]]) {
+    const row = { id: "aut_int", name: "Water plants", status: "active", runCount: 0, sessionID: "ses_sample",
+      trigger: { type: "every", every }, action: { type: "prompt", prompt: "Check soil", to: { session: "ses_sample" } } }
+    const host = createHost({
+      root: fileURLToPath(new URL("../gui", import.meta.url)), library: "es2019",
+      options: { directory: "/work/automations" },
+      services: {
+        Servers: { List: () => [{ key: "local", state: "ready" }] },
+        Sessions: { Routed: () => ({ id: "ses_sample", server: "local", directory: "/work/sample" }), Get: () => null },
+        Layout: { OpenPanel() {} },
+        Menu: { OpenAsync: async () => "edit" },
+        Server: { IsLocal: () => true, RequestAsync: async (method, path) =>
+          ({ ok: true, json: path === "/api/experimental/automation" ? [row] : [] }) },
+      },
+    })
+    try {
+      await host.startWindow()
+      await new Promise(resolve => setImmediate(resolve))
+      const draw = () => host.render(host.find("AddPanel", "main"),
+        { sessionId: "ses_sample", directory: "/work/sample", active: true, width: 360, height: 720 })
+      fire(findByKey(draw(), "row-menu:local:aut_int"))
+      await new Promise(resolve => setImmediate(resolve))
+      const form = draw()
+      assert.match(textOf(form), /Edit automation/)
+      const select = findByKey(form, "every-unit")
+      assert.deepEqual(select.props.options.map(o => o.value), ["seconds", "minutes", "hours", "days"])
+      assert.equal(select.props.value, unit)
+      const note = findByKey(form, "every-n-field:hint")
+      if (hint) assert.match(textOf(note), /Stored as "2 weeks", which this form cannot show/)
+      else assert.equal(note, undefined)
+    } finally {
+      host.dispose()
+    }
+  }
+})
+
+// Audit card my3zl0d0-58-vr1j59: a one-time automation keeps its instant when only the name changes, whatever the
+// window's zone, and a relative time is never replaced by a new default. The window runs in Honolulu (UTC-10, no DST)
+// so it differs from every task zone below.
+async function inWindowZone(zone, work) {
+  const before = process.env.TZ
+  process.env.TZ = zone
+  try { return await work() } finally { if (before === undefined) delete process.env.TZ; else process.env.TZ = before }
+}
+const onceRow = (at, tz, extra = {}) => ({ ...sample, id: "aut_once", key: "lab\\0aut_once", server: "lab", sessionID: "ses_remote",
+  status: "paused", directory: "/work/rose garden", trigger: { type: "at", at, ...(tz ? { tz } : {}) },
+  action: { type: "prompt", prompt: "Check soil" }, ...extra })
+
+for (const [tz, at, shown] of [
+  ["Europe/London", "2027-10-30T08:00:00Z", "2027-10-30T09:00"],
+  ["Europe/London", "2027-11-01T09:00:00Z", "2027-11-01T09:00"],
+  ["America/New_York", "2027-10-27T13:00:00Z", "2027-10-27T09:00"],
+  ["America/New_York", "2027-11-08T14:00:00Z", "2027-11-08T09:00"],
+]) {
+  test(`a title-only edit of a one-time automation at ${at} in ${tz} keeps the instant`, () => inWindowZone("Pacific/Honolulu", async () => {
+    const { app, calls, editors } = intervalForm(onceRow(at, tz))
+    try {
+      assert.equal(app.panel.form.scheduleMode, "once")
+      assert.equal(editors.onceAt.Text(), shown)
+      editors.name.SetText("Renamed")
+      await app.submitForm(app.panel)
+      const trigger = calls.filter(c => c.method !== "GET")[0]?.body.trigger
+      assert.deepEqual(trigger, { type: "at", at, tz }, app.panel.form?.error)
+    } finally { app.dispose() }
+  }))
+}
+
+test("duplicating a one-time automation keeps its instant; a changed time is read in the task's zone", () => inWindowZone("Pacific/Honolulu", async () => {
+  const copied = intervalForm(undefined, onceRow("2027-10-27T13:00:00Z", "America/New_York"))
+  try {
+    await copied.app.submitForm(copied.app.panel)
+    assert.equal(copied.calls.filter(c => c.method !== "GET")[0]?.body.trigger.at, "2027-10-27T13:00:00Z", copied.app.panel.form?.error)
+  } finally { copied.app.dispose() }
+  const edited = intervalForm(onceRow("2027-10-27T13:00:00Z", "America/New_York"))
+  try {
+    edited.editors.onceAt.SetText("2027-10-27T10:30")
+    await edited.app.submitForm(edited.app.panel)
+    assert.deepEqual(edited.calls.filter(c => c.method !== "GET")[0]?.body.trigger,
+      { type: "at", at: "2027-10-27T10:30", tz: "America/New_York" }, edited.app.panel.form?.error)
+  } finally { edited.app.dispose() }
+}))
+
+test("a stored wall-clock time without an offset is shown and kept as it is", () => inWindowZone("Pacific/Honolulu", async () => {
+  const { app, calls, editors } = intervalForm(onceRow("2027-10-27T09:00", "America/New_York"))
+  try {
+    assert.equal(editors.onceAt.Text(), "2027-10-27T09:00")
+    editors.name.SetText("Renamed")
+    await app.submitForm(app.panel)
+    assert.equal(calls.filter(c => c.method !== "GET")[0]?.body.trigger.at, "2027-10-27T09:00", app.panel.form?.error)
+  } finally { app.dispose() }
+}))
+
+test("a relative one-time automation uses its known due time for edit and duplicate", () => inWindowZone("Pacific/Honolulu", async () => {
+  const due = Date.UTC(2027, 9, 27, 13, 0)
+  for (const [row, copy] of [[onceRow("in 6 hours", "America/New_York", { nextDueAt: due })], [undefined, onceRow("in 6 hours", "America/New_York", { nextDueAt: due })]]) {
+    const { app, calls, editors } = intervalForm(row, copy)
+    try {
+      assert.equal(editors.onceAt.Text(), "2027-10-27T09:00")
+      await app.submitForm(app.panel)
+      assert.equal(calls.filter(c => c.method !== "GET")[0]?.body.trigger.at, "2027-10-27T13:00:00.000Z", app.panel.form?.error)
+    } finally { app.dispose() }
+  }
+}))
+
+test("a relative one-time automation without a known due time is refused before any write, for edit and duplicate", async () => {
+  for (const [row, copy] of [[onceRow("in 6 hours", "America/New_York")], [undefined, onceRow("in 6 hours", "America/New_York")]]) {
+    const { app, calls, editors } = intervalForm(row, copy)
+    try {
+      editors.name.SetText("Renamed")
+      await app.submitForm(app.panel)
+      assert.equal(calls.filter(c => c.method !== "GET").length, 0)
+      assert.match(app.panel.form.error, /This automation runs "in 6 hours" from when it was saved, and its due time is not known/)
+      editors.onceAt.SetText("2027-10-27T09:00")
+      await app.submitForm(app.panel)
+      assert.equal(calls.filter(c => c.method !== "GET")[0]?.body.trigger.at, "2027-10-27T09:00", app.panel.form?.error)
+    } finally { app.dispose() }
+  }
+})
+
+// Audit card my3zlcjn-5a-5ynj7v: an event automation is never turned into a timer by Duplicate.
+for (const choice of ["edit","duplicate"]) test(`child agent label on ${choice}`, async () => {
+  const row = {id:"aut_child",name:"Garden",status:"active",runCount:0,sessionID:"ses_sample",
+    trigger:{type:"every",every:"1 hour"},
+    action:{type:"prompt",prompt:"Check soil",to:{subagent:"Reviewer",model:"demo/rose#fast"}}}
+  const host = createHost({
+    root:fileURLToPath(new URL("../gui",import.meta.url)), library:"es2019",
+    options:{directory:"/work/automations"},
+    services:{
+      Servers:{List:()=>[{key:"local",state:"ready"}]},
+      Sessions:{Routed:()=>({id:"ses_sample",server:"local",directory:"/work/sample"}),Get:()=>null},
+      Menu:{OpenAsync:async()=>choice},
+      Server:{IsLocal:()=>true,RequestAsync:async(method,path)=>({
+        ok:true,json:path==="/api/experimental/automation"?[row]:[]
+      })}
+    }
+  })
+  try {
+    await host.startWindow()
+    await new Promise(resolve=>setImmediate(resolve))
+    const draw=()=>host.render(host.find("AddPanel","main"),
+      {sessionId:"ses_sample",directory:"/work/sample",active:true,width:320,height:720})
+    fire(findByKey(draw(),"row-menu:local:aut_child"))
+    await new Promise(resolve=>setImmediate(resolve))
+    const form=draw()
+    assert.equal(textOf(findByKey(form,"child-agent-value")).trim(),"Reviewer",textOf(form))
+  } finally { host.dispose() }
+})
+
+test("an event automation offers neither Edit nor Duplicate, and the form refuses to open for one", async () => {
+  const row = { id: "aut_event", name: "On change", status: "active", runCount: 0, sessionID: "ses_sample",
+    trigger: { type: "event", server: "demo", event: "changed", args: { path: "/garden" } },
+    action: { type: "prompt", prompt: "Summarise the change", to: { session: "ses_sample" } } }
+  let menu
+  const requests = []
+  const host = createHost({
+    root: fileURLToPath(new URL("../gui", import.meta.url)), library: "es2019",
+    options: { directory: "/work/automations" },
+    services: {
+      Servers: { List: () => [{ key: "local", state: "ready" }] },
+      Sessions: { Routed: () => ({ id: "ses_sample", server: "local", directory: "/work/sample" }), Get: () => null },
+      Menu: { OpenAsync: async options => { menu = options; return "duplicate" } },
+      Server: { IsLocal: () => true, RequestAsync: async (method, path) => {
+        requests.push(method)
+        return { ok: true, json: path === "/api/experimental/automation" ? [row] : [] }
+      } },
+    },
+  })
+  try {
+    await host.startWindow()
+    await new Promise(resolve => setImmediate(resolve))
+    const draw = () => host.render(host.find("AddPanel", "main"),
+      { sessionId: "ses_sample", directory: "/work/sample", active: true, width: 360, height: 720 })
+    fire(findByKey(draw(), "row-menu:local:aut_event"))
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(menu.items.map(item => item.id).filter(id => id === "edit" || id === "duplicate"), [])
+    assert.doesNotMatch(textOf(draw()), /Duplicate automation|Edit automation/)
+    assert.ok(requests.every(method => method === "GET"))
+  } finally { host.dispose() }
+  const { app, calls } = intervalForm(undefined, { ...row, key: "lab\0aut_event", server: "lab" })
+  try {
+    assert.equal(app.panel.form, undefined)
+    assert.equal(app.panel.mode === "create", false)
+    await app.submitForm(app.panel)
+    assert.equal(calls.filter(c => c.method !== "GET").length, 0)
+  } finally { app.dispose() }
+})
+
+test("an interval duplicate still opens the form and keeps its schedule", async () => {
+  const { app, calls } = intervalForm(undefined, timed("2 hours"))
+  try {
+    assert.match(app.panel.form.cloneKey, /aut_old/)
+    await app.submitForm(app.panel)
+    assert.equal(calls.filter(c => c.method !== "GET")[0]?.body.trigger.every, "2 hours", app.panel.form?.error)
+  } finally { app.dispose() }
+})
+
+test("the drawn Run at field names the task's zone, and hints when a relative time is unknown", async () => {
+  for (const [trigger, hint] of [
+    [{ type: "at", at: "2027-10-27T13:00:00Z", tz: "America/New_York" }, /Date and time in the time zone above/],
+    [{ type: "at", at: "in 6 hours", tz: "America/New_York" }, /Stored as "in 6 hours" from when it was saved, so its due time is not known/],
+  ]) {
+    const row = { id: "aut_at", name: "Reminder", status: "active", runCount: 0, sessionID: "ses_sample", trigger,
+      action: { type: "prompt", prompt: "Water the beds", to: { session: "ses_sample" } } }
+    const host = createHost({
+      root: fileURLToPath(new URL("../gui", import.meta.url)), library: "es2019",
+      options: { directory: "/work/automations" },
+      services: {
+        Servers: { List: () => [{ key: "local", state: "ready" }] },
+        Sessions: { Routed: () => ({ id: "ses_sample", server: "local", directory: "/work/sample" }), Get: () => null },
+        Menu: { OpenAsync: async () => "edit" },
+        Server: { IsLocal: () => true, RequestAsync: async (method, path) =>
+          ({ ok: true, json: path === "/api/experimental/automation" ? [row] : [] }) },
+      },
+    })
+    try {
+      await host.startWindow()
+      await new Promise(resolve => setImmediate(resolve))
+      const draw = () => host.render(host.find("AddPanel", "main"),
+        { sessionId: "ses_sample", directory: "/work/sample", active: true, width: 360, height: 720 })
+      fire(findByKey(draw(), "row-menu:local:aut_at"))
+      await new Promise(resolve => setImmediate(resolve))
+      assert.match(textOf(findByKey(draw(), "run-at-field:hint")), hint)
+    } finally { host.dispose() }
   }
 })

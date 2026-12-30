@@ -25,7 +25,8 @@ export type Trigger =
   | { type: "every"; every: string; tz?: string }
   | { type: "cron"; cron: string; tz?: string }
   | { type: "event"; server: string; event: string; args?: Record<string, unknown> }
-export type Target = { session: string } | { subagent: string; model?: Model }
+/** A child run's model is the host's "providerID/modelID" or "providerID/modelID#variant" text, never an object. */
+export type Target = { session: string } | { subagent: string; model?: string }
 export type Action =
   | { type: "prompt"; prompt: string; to?: Target }
   | { type: "code"; code: string; args?: unknown }
@@ -54,6 +55,7 @@ export type AutomationsFile = {
 
 /** The fields of an automation this module reads (a subset of the client's AutomationInfo). */
 export type SourceAutomation = {
+  tz?: string
   name: string
   status: "active" | "paused" | "done"
   trigger: Trigger
@@ -71,10 +73,12 @@ export function exportAutomations(
     const target = row.action.type === "prompt" && row.action.to && "session" in row.action.to ? row.action.to.session : undefined
     const sessionID = target ?? row.sessionID
     const chat = sessionID ? options.chat?.(sessionID) : undefined
+    const trigger = clone(row.trigger)
+    if (trigger.type !== "event" && !trigger.tz && row.tz) trigger.tz = row.tz
     return {
       name: row.name,
       status: row.status,
-      trigger: clone(row.trigger),
+      trigger,
       action: clone(row.action),
       ...(typeof row.expires === "number" ? { expires: new Date(row.expires).toISOString() } : {}),
       ...(sessionID ? { session: { id: sessionID, ...(chat?.model ? { model: chat.model } : {}) } } : {}),
@@ -99,6 +103,20 @@ function readModel(v: unknown): Model | undefined {
   return { providerID: v.providerID, id: v.id, ...(typeof v.variant === "string" && v.variant ? { variant: v.variant } : {}) }
 }
 
+// Audit card my3zlnju-5c-uviwqv: the host stores a child run's model as "providerID/modelID[#variant]". An older file
+// may hold the chat-style object; it is converted. Anything else is reported, never replaced by the agent's default.
+const MODEL_TEXT = /^[^\s/#]{1,200}\/[^\s#]{1,200}(?:#[^\s#/]{1,200})?$/
+function readChildModel(v: unknown): { model?: string } | string {
+  if (v === undefined || v === null || v === "") return {}
+  if (typeof v === "string") return MODEL_TEXT.test(v) ? { model: v } : `its subagent model "${v.slice(0, 80)}" is not a provider/model name`
+  const legacy = readModel(v)
+  if (legacy) {
+    const text = `${legacy.providerID}/${legacy.id}${legacy.variant ? `#${legacy.variant}` : ""}`
+    if (MODEL_TEXT.test(text)) return { model: text }
+  }
+  return "its subagent model is not a provider/model name"
+}
+
 function readTrigger(v: unknown): Trigger | string {
   if (!isObj(v)) return "it has no schedule"
   if (!optStr(v.tz)) return "its time zone is not text"
@@ -120,8 +138,9 @@ function readAction(v: unknown): Action | string {
     if (v.to === undefined) return { type: "prompt", prompt: v.prompt }
     if (isObj(v.to) && isStr(v.to.session, 200)) return { type: "prompt", prompt: v.prompt, to: { session: v.to.session } }
     if (isObj(v.to) && isStr(v.to.subagent, 200)) {
-      const model = readModel(v.to.model)
-      return { type: "prompt", prompt: v.prompt, to: { subagent: v.to.subagent, ...(model ? { model } : {}) } }
+      const model = readChildModel(v.to.model)
+      if (typeof model === "string") return model
+      return { type: "prompt", prompt: v.prompt, to: { subagent: v.to.subagent, ...model } }
     }
     return "its target is not a chat or a subagent"
   }

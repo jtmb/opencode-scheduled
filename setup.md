@@ -44,8 +44,11 @@ your OpenCode settings.
   `npm --version` should all print versions. Get Git with `sudo apt install git`
   on Ubuntu (run `sudo apt update` first if needed) or `sudo pacman -S --needed git`
   on an up-to-date Arch system. Use [Node.js 24 LTS](https://nodejs.org/en/download)
-  or a newer supported LTS. Install Bun 1.3 or later from https://bun.sh
-  and check `bun --version`. Verification calls Bun from PATH.
+  or a newer supported LTS. Check for version 1.3+ of [Bun](https://bun.sh)
+  with `npm exec --offline --call "bun --version"` in the checkout. npm
+  also finds a local executable in `node_modules/.bin` if it is not on PATH.
+  If neither exists, stop and provision the runtime first. The probe does not
+  install anything; the dependency step can download packages.
 
 Use Desktop's own local server. Run `opencode service status` as the same Linux
 user; make sure the CLI targets that server, not a remote or standalone instance.
@@ -116,7 +119,8 @@ approval.
   git clone https://github.com/jtmb/opencode-scheduled.git "$plugin_dir"
   cd "$plugin_dir"
   git status --porcelain
-  bun install --frozen-lockfile
+  npm exec --offline --call "bun --version"
+  npm exec --offline --call "bun install --frozen-lockfile"
   npm run verify
   test -s gui/plugin.toml
   test -s gui/lib/core.js
@@ -227,7 +231,7 @@ owner registers the configured directory as a project in the app.
 | Desktop 2.6, Psychoscript contract 1.21 or later | **Settings → About** | a compatible Desktop build |
 | OpenCode V2 CLI | `opencode --version` (or use the installed Desktop CLI) | 2.x before editing settings; for 1.x, see [Migrate from V1](https://opencode.ai/docs/migrate-v1) |
 | Node.js and npm | `node --version`, `npm --version` | Node 24 LTS or later and npm available |
-| Bun | `bun --version` | 1.3 or later on PATH |
+| Bun | `npm exec --offline --call "bun --version"` | 1.3 or later, local or on PATH |
 | `automations` (top-level) available in the host | the config schema or the app version | the key is accepted |
 | A directory for automation chats | `Test-Path ~/Automations` | create it if missing |
 
@@ -272,7 +276,7 @@ where `automations` is the top-level key; leave it alone if already enabled.
 
    ```sh
    cd plugins/scheduled
-   bun install --frozen-lockfile
+   npm exec --offline --call "bun install --frozen-lockfile"
    npm run typecheck
    ```
 

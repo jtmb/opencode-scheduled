@@ -16,8 +16,13 @@ function failure(response) {
   else if (typeof body._tag === "string") error.type = body._tag
   error.status = status
   error.data = body.data
+  if (!status && refused(message)) error.outOfReach = true
   return error
 }
+
+/** In a chat on another machine Desktop runs that machine's copy of this plugin and lets it reach only its own
+ * server. The refusal comes before anything is sent: the server is out of this copy's reach, not broken. */
+const refused = (message) => /^Remote plugin cannot target/.test(message)
 
 /** `call(method, input, { server, directory })` resolves to the method's output; a failure throws. */
 function createRpc(Server, rpcId) {
@@ -33,4 +38,4 @@ function createRpc(Server, rpcId) {
   }
 }
 
-module.exports = { createRpc, failure }
+module.exports = { createRpc, failure, refused }

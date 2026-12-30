@@ -10,6 +10,7 @@
 "use strict"
 
 const core = require("./core")
+const deletion = require("./deletion")
 const { createApi } = require("./api")
 const { createRpc } = require("./rpc")
 const { createSwarm, nodeBlockedReason } = require("./swarm")
@@ -218,10 +219,16 @@ function createScheduled(services, editors, options) {
     for (const info of allServerInfos()) if (info && info.key === key) return info
     return undefined
   }
-  function connectedServerInfos() {
+  // Servers Desktop refuses to this copy of the plugin (see failure() in rpc.js). Every load asks again.
+  const outOfReach = new Set()
+  let asked = false
+  /** Which servers refuse is known only after a first load; choosing one for new work waits for it. */
+  const reachKnown = () => (asked ? undefined : load())
+  function connectedServerInfos(all) {
     const out = []
     for (const info of allServerInfos()) {
       if (!info || !info.key) continue
+      if (all !== true && outOfReach.has(info.key)) continue
       if (info.state && info.state !== "ready") continue
       out.push({
         id: info.key,
@@ -235,7 +242,7 @@ function createScheduled(services, editors, options) {
   }
   function isServerConnected(key) {
     const info = serverInfo(key)
-    return !!info && (!info.state || info.state === "ready")
+    return !!info && !outOfReach.has(key) && (!info.state || info.state === "ready")
   }
   function scheduledServer() {
     const connected = connectedServerInfos()
@@ -244,8 +251,11 @@ function createScheduled(services, editors, options) {
   }
   function localServerInfo() {
     for (const server of connectedServerInfos()) if (server.local) return server
-    return undefined
+    // A copy that belongs to another machine imports into that machine.
+    const refusedLocal = connectedServerInfos(true).some((server) => server.local && outOfReach.has(server.id))
+    return refusedLocal ? connectedServerInfos()[0] : undefined
   }
+  app.canReach = (key) => connectedServerInfos().some((server) => server.id === key)
   app.connectedServerInfos = connectedServerInfos
   app.scheduledServer = scheduledServer
 
@@ -514,9 +524,8 @@ function createScheduled(services, editors, options) {
 
   async function loadOnce(only) {
     try {
-      const connected = connectedServerInfos()
+      const connected = connectedServerInfos(true)
       const servers = only ? connected.filter((server) => server.id === only) : connected
-      const multiServer = connected.length > 1
       if (connected.length === 0) {
         app.error = "No connected OpenCode server."
         app.loading = false
@@ -532,11 +541,19 @@ function createScheduled(services, editors, options) {
           ),
         ),
       )
+      for (const result of settled) {
+        if (result.status === "rejected" && result.reason && result.reason.outOfReach) outOfReach.add(result.server.id)
+        else outOfReach.delete(result.server.id)
+      }
+      if (!only) asked = true
+      const multiServer = connectedServerInfos().length > 1
       const next = []
       const failures = []
       const loadedServers = new Set()
+      if (servers.length && servers.every((server) => outOfReach.has(server.id))) failures.push("This machine's automations could not be reached.")
       if (only) for (const row of app.rows) if (row.server !== only) next.push(row)
       for (const result of settled) {
+        if (outOfReach.has(result.server.id)) continue
         if (result.status === "rejected") {
           failures.push(core.errorMessage(result.reason))
           const id = result.server ? result.server.id : undefined
@@ -668,7 +685,7 @@ function createScheduled(services, editors, options) {
     writeState(state)
   }
   function ownsChat(row) {
-    const target = core.targetSessionID(row)
+    const target = deletion.isChild(row) ? row.sessionID : core.targetSessionID(row)
     return !!target && readState().owned[row.key] === target
   }
   function historyFor(row) {
@@ -744,7 +761,7 @@ function createScheduled(services, editors, options) {
   app.toggleStatus = toggleStatus
 
   async function runChatsFor(row) {
-    if (!row.action || row.action.type !== "prompt" || !row.action.to || !row.action.to.subagent) return []
+    if (!deletion.isChild(row)) return []
     const prefix = `ses_${row.id}_`
     const found = new Set()
     let cursor
@@ -766,31 +783,20 @@ function createScheduled(services, editors, options) {
   }
 
   async function deleteTask(row) {
-    const sessionID = core.targetSessionID(row)
-    const child = row.action && row.action.type === "prompt" && !!row.action.to && !!row.action.to.subagent
+    const child = deletion.isChild(row)
+    const sessionID = child ? row.sessionID : core.targetSessionID(row)
     const owned = ownsChat(row)
-    const shared = !!sessionID && app.rows.some((other) => other.key !== row.key && other.server === row.server && core.targetSessionID(other) === sessionID)
+    const inUse = id => app.rows.some(other => other.key !== row.key && other.server === row.server &&
+      (other.sessionID === id || core.targetSessionID(other) === id))
+    const shared = !!sessionID && inUse(sessionID)
     const found = await runChatsFor(row)
-    const runChats = found ? found.filter((id) => !(shared && id === sessionID)) : undefined
+    const runChats = found && found.filter(id => id !== sessionID && !inUse(id))
     const keepChat = sessionID ? chatTitle(row.server, sessionID) : ""
-    const runCount = runChats ? runChats.length : 0
     let ok = false
     try {
       ok = (await services.Dialog.ConfirmAsync({
         title: "Delete automation?",
-        body: !child && !sessionID
-          ? `“${row.name}” will stop and be removed.`
-          : owned && shared
-            ? `“${row.name}” will stop and be removed. Its chat stays because another automation uses it.`
-            : owned
-              ? `“${row.name}” will stop and be removed, together with its chat and messages.`
-              : runChats === undefined
-                ? `“${row.name}” will stop and be removed. Its run chats stay: they could not be checked.`
-                : runCount
-                  ? `“${row.name}” will stop and be removed, together with the ${runCount} ${plural(runCount, "chat", "chats")} its runs created.`
-                  : child
-                    ? `“${row.name}” will stop and be removed. It has no run chats.`
-                    : `“${row.name}” will stop and be removed. Its chat “${keepChat}” stays: the plugin did not create it.`,
+        body: deletion.confirmation(row, sessionID, owned, shared, keepChat, runChats),
         confirmLabel: "Delete",
         destructive: true,
       })) === true
@@ -800,7 +806,13 @@ function createScheduled(services, editors, options) {
     if (!ok) return false
     if (!isServerConnected(row.server)) throw new Error("Server is no longer connected")
     await api.automationDelete(row.server, row.id)
-    const removeChat = async (id, strict) => {
+    app.rows = app.rows.filter(other => other.key !== row.key)
+    bump()
+    const failed = []
+    const chats = new Set(runChats || [])
+    if (!child && owned && !shared && sessionID) chats.add(sessionID)
+    for (const id of chats) {
+      if (inUse(id)) continue
       try {
         const tabs = services.Tabs && typeof services.Tabs.List === "function" ? services.Tabs.List() || [] : []
         const openTab = tabs.find((item) => item && item.sessionId === id && item.server === row.server)
@@ -808,34 +820,19 @@ function createScheduled(services, editors, options) {
       } catch (error) { /* keep deleting */ }
       try {
         await api.sessionRemove(row.server, id)
-        return true
       } catch (error) {
-        if (/not found|404/i.test(core.errorMessage(error))) return true
-        if (strict) throw error
-        return false
+        if (!/not found|404/i.test(core.errorMessage(error))) failed.push(id)
       }
     }
-    if (owned && !shared && sessionID) await removeChat(sessionID, true)
-    let failed = 0
-    for (const id of runChats || []) {
-      if (!(await removeChat(id, false))) failed += 1
-    }
     toast({
-      variant: "success",
+      variant: failed.length ? "error" : "success",
       title: "Automation deleted",
-      description: !child && !sessionID
-        ? "The automation was removed."
-        : owned && shared
-          ? "The automation was removed. Its chat is still used by another automation."
-          : owned
-            ? "The automation and its chat were removed."
-            : runChats === undefined
-              ? "The automation was removed. Its run chats could not be checked and were kept."
-              : runCount
-                ? `The automation and the ${runCount} ${plural(runCount, "chat", "chats")} its runs created were removed${failed ? `; ${failed} could not be removed` : ""}.`
-                : child
-                  ? "The automation was removed. It had no run chats."
-                  : "The automation was removed. Its chat was kept.",
+      description: (child && sessionID ? "Parent chat kept. " : "") + (failed.length
+        ? `Cleanup failed: ${failed[0]}${failed.length > 1 ? ` and ${failed.length - 1} more` : ""}. Check Chats and delete manually only if unused.`
+        : shared && !child ? "The shared chat was kept."
+        : !runChats ? "Run chats could not be checked and were kept."
+        : chats.size ? "Chat cleanup finished."
+        : sessionID && !child ? "The chat was kept." : "The automation was removed."),
     })
     return true
   }
@@ -1218,25 +1215,22 @@ function createScheduled(services, editors, options) {
     const initialTrigger = source ? source.trigger : undefined
     const initialEvery = initialTrigger && initialTrigger.type === "every" ? core.parseEvery(initialTrigger.every) : { n: 1, unit: "hours" }
     const scheduleMode = initialTrigger && initialTrigger.type === "at" ? "once" : initialTrigger && initialTrigger.type === "every" ? "every" : "cron"
-    let onceAt
-    if (initialTrigger && initialTrigger.type === "at" && !/^in\s/i.test(String(initialTrigger.at))) {
-      const parsed = new Date(initialTrigger.at)
-      onceAt = Number.isNaN(parsed.getTime()) ? core.toLocalInput(Date.now() + 10 * 60_000) : core.toLocalInput(parsed.getTime())
-    } else {
-      onceAt = core.toLocalInput(Date.now() + 10 * 60_000)
-    }
     const cron = initialTrigger && initialTrigger.type === "cron" ? initialTrigger.cron : "0 9 * * 1-5"
-    const tz = source && source.tz ? source.tz : core.defaultTimeZone()
+    const tz = initialTrigger && initialTrigger.tz ? initialTrigger.tz : source && source.tz ? source.tz : core.defaultTimeZone()
+    // A stored one-time trigger is shown in the automation's zone and sent back unchanged unless Run at or the zone is
+    // edited; a relative one without a known due time is refused rather than replaced by a new default.
+    const onceSeed = initialTrigger && initialTrigger.type === "at" ? core.seedOnce(initialTrigger.at, tz, source.nextDueAt, Date.now()) : undefined
+    const onceAt = onceSeed ? onceSeed.shown : core.toLocalInput(Date.now() + 10 * 60_000)
     const expires = source && typeof source.expires === "number" ? core.toLocalInput(source.expires) : ""
+    const to = source && source.action && source.action.type === "prompt" && source.action.to
+    const otherID = (to && to.session) || ""
     const targetMode = !source
       ? (init.preferCurrent ? "current" : "new")
-      : source.action && source.action.type === "prompt" && source.action.to && source.action.to.subagent
+      : to && to.subagent
         ? "child"
-        : source.action && source.action.type === "prompt" && source.action.to && source.action.to.session && source.action.to.session !== source.sessionID
+        : otherID && otherID !== source.sessionID
           ? "other"
           : "current"
-    const otherID = source && source.action && source.action.type === "prompt" && source.action.to && source.action.to.session ? source.action.to.session : ""
-    const storedChildModel = source && source.action && source.action.type === "prompt" && source.action.to && typeof source.action.to.model === "string" ? source.action.to.model : ""
     const routed = currentSession()
     const templateSessionId = init.sessionId || (routed ? routed.id : undefined)
     let templateServerId
@@ -1271,10 +1265,13 @@ function createScheduled(services, editors, options) {
       nodeDir: "",
       models: [],
       modelKey: templateModel ? `${templateModel.providerID}/${templateModel.id}` : "",
-      childModel: storedChildModel,
+      childAgent: (to && to.subagent) || "general",
+      childModel: to && typeof to.model === "string" ? to.model : "",
       catalog: "loading",
       scheduleMode: scheduleMode,
       everyUnit: initialEvery.unit,
+      everyUnsupported: initialEvery.unsupported,
+      onceSeed: onceSeed,
       nameEdited: !!source,
       error: undefined,
       duplicateKey: undefined,
@@ -1343,6 +1340,13 @@ function createScheduled(services, editors, options) {
 
   function startCreate(surface, row, copy, initial) {
     const init = initial || {}
+    const source = row || copy
+    // The form can only write once, interval and cron schedules. An event trigger would silently become a timer.
+    if (source && source.trigger && source.trigger.type === "event") {
+      toast({ variant: "error", title: row ? "Event automations cannot be edited here" : "Event automations cannot be duplicated here",
+        description: "The form cannot keep an event trigger, so nothing was opened." })
+      return
+    }
     let sessionId = init.sessionId
     let preferCurrent = !!init.preferCurrent
     if (!initial) {
@@ -1391,6 +1395,16 @@ function createScheduled(services, editors, options) {
           form.duplicateKey = undefined
         }
         touched = true
+      } else if (name === "everyN" && form.everyUnsupported && editors.everyN.Text().trim() !== "1") {
+        // The user typed an interval, so it no longer stands in for the stored one the form could not show. Desktop
+        // reports the form's own fill-in (parseEvery's placeholder "1") after seeding ends; that must not count as an
+        // edit. Deleting the number and typing it again does, because the empty text in between differs.
+        form.everyUnsupported = undefined
+        if (form.error) {
+          form.error = undefined
+          form.duplicateKey = undefined
+        }
+        touched = true
       }
     }
     bump()
@@ -1429,6 +1443,7 @@ function createScheduled(services, editors, options) {
   app.setEveryUnit = (surface, value) => {
     if (!surface.form) return
     surface.form.everyUnit = value
+    surface.form.everyUnsupported = undefined
     bump()
   }
   app.setChildModel = (surface, value) => {
@@ -1595,6 +1610,13 @@ function createScheduled(services, editors, options) {
       bump()
       return
     }
+    if (wantsNewSession && !asked) {
+      if (form.checking) return
+      form.checking = true
+      await reachKnown()
+      form.checking = false
+      if (surface.form !== form) return
+    }
     const remote = wantsNewSession ? remoteNodeFor(surface) : undefined
     if (wantsNewSession && remote) {
       const blocked = nodeBlockedReason(remote)
@@ -1649,6 +1671,8 @@ function createScheduled(services, editors, options) {
         onceAt: editors.onceAt.Text(),
         everyN: editors.everyN.Text(),
         everyUnit: form.everyUnit,
+        everyUnsupported: form.everyUnsupported,
+        onceSeed: form.onceSeed,
         cron: editors.cron.Text(),
         tz: editors.tz.Text(),
       })
@@ -1694,7 +1718,7 @@ function createScheduled(services, editors, options) {
         serverId = active.serverId
         sessionID = active.id
         if (form.targetMode === "other") action.to = { session: form.otherID }
-        if (form.targetMode === "child") action.to = Object.assign({ subagent: "general" }, form.childModel ? { model: form.childModel } : {})
+        if (form.targetMode === "child") action.to = Object.assign({ subagent: form.childAgent }, form.childModel ? { model: form.childModel } : {})
       }
       const createPayload = { sessionID: sessionID, name: desiredName, trigger: triggerResult.trigger, action: action }
       if (expiresAt) createPayload.expires = expiresAt
@@ -1703,7 +1727,7 @@ function createScheduled(services, editors, options) {
       createdAutomation = true
       if (wantsNewSession && createdSession) markOwned(`${serverId}\0${created.id}`, createdSession)
       const replacementChat = form.targetMode === "current" ? sessionID : form.targetMode === "other" ? form.otherID : undefined
-      const previousOwner = editing && ownsChat(editing) ? core.targetSessionID(editing) : undefined
+      const previousOwner = editing && ownsChat(editing) ? readState().owned[editing.key] : undefined
       if (editing) {
         // A paused original is the recovery copy until the replacement is also paused.
         if (editing.status === "paused") {
@@ -1787,8 +1811,11 @@ function createScheduled(services, editors, options) {
     })
     // The editor only serializes prompts. Never replace a code or shell action with one.
     if (row.action && row.action.type === "prompt") {
-      if (row.trigger.type !== "event") items.push({ id: "edit", title: "Edit", icon: "edit" })
-      items.push({ id: "duplicate", title: "Duplicate", icon: "copy" })
+      // The form cannot keep an event trigger, so neither Edit nor Duplicate is offered for one.
+      if (row.trigger.type !== "event") {
+        items.push({ id: "edit", title: "Edit", icon: "edit" })
+        items.push({ id: "duplicate", title: "Duplicate", icon: "copy" })
+      }
     }
     items.push({ id: "delete", title: "Delete", icon: "trash", danger: true, enabled: !busy })
     let picked
@@ -1917,6 +1944,7 @@ function createScheduled(services, editors, options) {
         toast({ variant: "error", title: "Could not import automations", description: parsed && parsed.error ? parsed.error : "The file could not be read." })
         return
       }
+      await reachKnown()
       const server = localServerInfo()
       if (!server) throw new Error("The local OpenCode server is not connected.")
       const ids = []
@@ -1948,7 +1976,7 @@ function createScheduled(services, editors, options) {
       try {
         ok = (await services.Dialog.ConfirmAsync({
           title: `Import ${adds.length} ${plural(adds.length, "automation", "automations")}?`,
-          body: `Into ${server.name || server.id} (this computer).\n${core.planText(plan)}`,
+          body: `Into ${server.name || server.id} (${server.local ? "this computer" : "the machine this chat is on"}).\n${core.planText(plan)}`,
           confirmLabel: "Import",
         })) === true
       } catch (error) {
@@ -2109,7 +2137,7 @@ function createScheduled(services, editors, options) {
       }
     }
     watch(services.Sessions && services.Sessions.Changed, () => refreshRunning(true))
-    watch(services.Sessions && services.Sessions.RoutedChanged, () => bump())
+    watch(services.Sessions && services.Sessions.RoutedChanged, () => { bump(); if (outOfReach.size) void load() })
     watch(services.Servers && services.Servers.Changed, () => bump())
     for (const name of Object.keys(editors)) {
       const editor = editors[name]

@@ -15,7 +15,7 @@ const rows: SourceAutomation[] = [
   { name: "Morning digest", status: "active", trigger: { type: "cron", cron: "0 9 * * 1-5", tz: "America/Toronto" },
     action: { type: "prompt", prompt: "Summarise my inbox", to: { session: "ses_digest" } }, sessionID: "ses_digest", directory: "/w/automations", expires: Date.UTC(2027, 0, 1) },
   { name: "Hourly check", status: "paused", trigger: { type: "every", every: "1 hours" },
-    action: { type: "prompt", prompt: "Check the build", to: { subagent: "general", model: { providerID: "anthropic", id: "claude-sonnet-5-5" } } }, sessionID: "ses_parent" },
+    action: { type: "prompt", prompt: "Check the build", to: { subagent: "general", model: "anthropic/claude-sonnet-5-5" } }, sessionID: "ses_parent" },
   { name: "Cleanup", status: "active", trigger: { type: "at", at: "2027-01-02T10:00:00Z" }, action: { type: "shell", command: "rm -rf /tmp/x" } },
 ]
 const chats: Record<string, { title: string; model: { providerID: string; id: string } }> = {
@@ -81,6 +81,71 @@ test("an existing chat is kept, and a subagent target keeps its agent and model"
   // Two entries with the same name in one file: only the first is imported.
   const twice = planImport([...parsed.items, parsed.items[0]!], [], () => true)
   expect(twice.map((p) => p.kind)).toEqual(["add", "add", "skip"])
+})
+
+// Audit card my3zlnju-5c-uviwqv: the host's child model is "providerID/modelID[#variant]" text. Import used to drop it,
+// so a later run could use the agent's default model instead of the one chosen.
+const childFile = (model: unknown) => JSON.stringify({ format: AUTOMATIONS_FILE_FORMAT, version: 1, automations: [
+  { name: "Child", status: "paused", trigger: { type: "cron", cron: "0 9 * * *" },
+    action: { type: "prompt", prompt: "List books", to: { subagent: "Reviewer", ...(model === undefined ? {} : { model }) } },
+    session: { id: "ses_parent" } },
+] })
+const imported = (text: string) => {
+  const parsed = parseAutomationsFile(text)
+  if (!parsed.ok) throw new Error(parsed.error)
+  const [entry] = planImport(parsed.items, [], () => false)
+  return entry!.kind === "add" ? createInput(entry!, { sessionID: "ses_new" }) : entry!.reason
+}
+
+test("effective time zone survives a v1 round trip to a UTC server", () => {
+  const trigger = { type: "cron" as const, cron: "0 9 * * *" }
+  const event = { type: "event" as const, server: "demo", event: "ready" }
+  const roundTrip = (schedule: SourceAutomation["trigger"], tz?: string) => {
+    const source = { ...rows[0]!, trigger: schedule, tz }
+    const result = imported(exportAutomations([source], { now }))
+    if (!result || typeof result === "string") throw Error(result || "missing creation request")
+    return result.trigger
+  }
+  const created = roundTrip(trigger, "America/New_York")
+  expect(created).toEqual({ ...trigger, tz: "America/New_York" })
+  expect(new Intl.DateTimeFormat("en-US", {
+    timeZone: (created as { tz?: string }).tz ?? "UTC", hour: "numeric", hourCycle: "h23",
+  }).format(new Date("2026-07-01T13:00:00Z"))).toBe("09")
+  expect(roundTrip({ ...trigger, tz: "Europe/Paris" }, "UTC")).toEqual({ ...trigger, tz: "Europe/Paris" })
+  expect(roundTrip(trigger)).toEqual(trigger)
+  expect(roundTrip(event, "America/New_York")).toEqual(event)
+  expect(trigger).not.toHaveProperty("tz")
+})
+
+test("a child run's model survives export, file import and create: the host's text, a variant, a nested model id and none", () => {
+  for (const model of ["demo/rose", "demo/rose#fast", "openrouter/vendor/model-x#high"]) {
+    const source: SourceAutomation = { name: "Child", status: "active", trigger: { type: "cron", cron: "0 9 * * *" },
+      action: { type: "prompt", prompt: "List books", to: { subagent: "Reviewer", model } }, sessionID: "ses_parent" }
+    expect(imported(exportAutomations([source], { now }))).toEqual({
+      sessionID: "ses_new", name: "Child", trigger: { type: "cron", cron: "0 9 * * *" },
+      action: { type: "prompt", prompt: "List books", to: { subagent: "Reviewer", model } },
+    })
+  }
+  expect((imported(childFile(undefined)) as { action: unknown }).action).toEqual(
+    { type: "prompt", prompt: "List books", to: { subagent: "Reviewer" } })
+})
+
+test("an older file's model object is converted to the host's text", () => {
+  expect((imported(childFile({ providerID: "demo", id: "rose", variant: "fast" })) as { action: { to: unknown } }).action.to)
+    .toEqual({ subagent: "Reviewer", model: "demo/rose#fast" })
+  expect((imported(childFile({ providerID: "demo", id: "rose" })) as { action: { to: unknown } }).action.to)
+    .toEqual({ subagent: "Reviewer", model: "demo/rose" })
+})
+
+test("an unusable child model is reported and the entry skipped, never replaced by the agent's default", () => {
+  for (const [model, reason] of [
+    ["rose", /subagent model "rose" is not a provider\/model name/], ["demo/rose#fast#slow", /not a provider\/model name/],
+    ["demo / rose", /not a provider\/model name/], [42, /not a provider\/model name/], [{ id: "rose" }, /not a provider\/model name/],
+  ] as const) expect(imported(childFile(model))).toMatch(reason)
+  // Imports still start paused, and shell and code actions are still skipped.
+  const parsed = parseAutomationsFile(childFile("demo/rose#fast"))
+  if (!parsed.ok) throw new Error(parsed.error)
+  expect(planText(planImport(parsed.items, [], () => false))).toMatch(/start paused/)
 })
 
 test("untrusted files: refused as a whole with a reason, or entry by entry", () => {

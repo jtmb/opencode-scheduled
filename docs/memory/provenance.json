@@ -1,23 +1,61 @@
 {
   "notes": {
     "automations-export-import": {
-      "applied": "2026-12-22T06:02:29+00:00",
-      "note_sha256": "03a16d5dbe0ba06cf6436313b3849d7b3cd75efab533bd299097d745656e95fd",
-      "origin": "observed-result",
+      "applied": "2026-12-30T05:30:33+00:00",
+      "note_sha256": "431a9849cd3aebf97662c070e7bbdeccba92c55c427a030108114ec679109686",
+      "origin": "tested-lesson",
       "review": {
-        "basis": "observed-result",
-        "recorded": "2026-12-22T06:02:29+00:00",
+        "basis": "tested-lesson",
+        "recorded": "2026-12-30T05:30:33+00:00",
+        "reference": "Card my9n7vx8-6-0ec5n3; tests/gui-page.test.mjs"
+      },
+      "sources": {
+        "README.md": "20c82ee2a9c56d7ad01c0b6affd83cb1d3ad6e02bf7aacf78d8df142431e50d1",
+        "docs/planning/evidence/audit-fixes-20261226/export-zone/README.md": "d59c43250d1f1da40ea944791a5d8b5c836b08c2fe777b2ae9ef10efcac064ba",
+        "gui/lib/state.js": "df6eef7a4191ca8e234d27088a4ceaa649f344a450e55c49cb810d7302b4a454",
+        "src/transfer.test.ts": "1d8ef9571988203e25f06faa6b594104f67a630b3318b78b9cda3c63f3e113c8",
+        "src/transfer.ts": "61d80a30bef95ffbcc125774bbe459722d4a68f612db158930cff68f3063b489",
+        "tests/gui-page.test.mjs": "bd9d67eb87bf5d16ef2f827d9644f97e141044592ff3a5a3bddd17b70d5be973"
+      },
+      "updated": "2026-12-30",
+      "verified": "2026-12-30"
+    },
+    "child-parent": {
+      "applied": "2026-12-27T08:20:30+00:00",
+      "note_sha256": "f855cf258a0ac4cdcfede75afba96b3ef9e8d33e54fe29163a4a78bc5031be41",
+      "origin": "tested-lesson",
+      "review": {
+        "basis": "tested-lesson",
+        "recorded": "2026-12-27T08:20:30+00:00",
         "reference": null
       },
       "sources": {
-        "README.md": "62c6af980467bc052505e0f2e1182d32d663a4cce465cacd9b600a34d9a3b8d9",
-        "gui/lib/state.js": "09f04749604cf32206a257d4db715275a50abc574d264f20811734b3511e19eb",
-        "src/transfer.test.ts": "6325d97038fcc05f93bf4c5d2b87ceb1115dce20d7baa00c824cc8bb312e5e1f",
-        "src/transfer.ts": "810f8d052b87d361f06ce16a0e6d905467b5a875247a8cac410e86b22c94e360",
-        "tests/gui-page.test.mjs": "9b14a50c368429b29ac633aa6d0c3a946df4bb19541f7a7931cb67550aaaa2fe"
+        "gui/lib/deletion.js": "f6e8093bae7fd54982ecd185fb67cc97552f97dfc673b640e73904e64ed574a0",
+        "gui/lib/state.js": "5343554f0cc4e149e2050288c37a85aba0b7607a609ba435495d84ec1403d98f",
+        "tests/gui-page.test.mjs": "1a09b94efc57cdb94bffabe88e227cf356fc0f6d6ccf62e6a9181e8f1f37e273"
       },
-      "updated": "2026-12-20",
-      "verified": "2026-12-20"
+      "updated": "2026-12-27",
+      "verified": "2026-12-27"
+    },
+    "edit-form-keeps-seconds-interval": {
+      "applied": "2026-12-26T19:00:08+00:00",
+      "note_sha256": "fa4d14560ff82d77f038de58d91e07008962064706058b1c3f82cae3f9720611",
+      "origin": "tested-lesson",
+      "review": {
+        "basis": "tested-lesson",
+        "recorded": "2026-12-26T19:00:08+00:00",
+        "reference": null
+      },
+      "sources": {
+        "README.md": "0961a9147084541284f30da9c18cde7c8a1f92557ee663743fdac214db88a829",
+        "gui/lib/state.js": "ee7787bab2d8e8634718417528e83fe10c93186e3b8d121397ee25037d100bfa",
+        "gui/lib/views.js": "70da47ff84b9cda20800688de2dd8c4c6f4005769b6b34d5e2d002832a834b46",
+        "src/gui-helpers.ts": "1f1a5fc5728bcc14560f885dbaee806b6a7d4bb12d520bcc0341b08edf4d9da3",
+        "tests/gui-page.test.mjs": "b702990423a74febb99cb306ba533e745a78e188152fdf6f692ad84de186ebf9",
+        "tests/panel-appearance.mjs": "fb74425fbcdf683b99bb5cfc3572697d9c0a22b6e5754f780f46945bc1d96762"
+      },
+      "updated": "2026-12-26",
+      "verified": "2026-12-26"
     },
     "header-unread-button-stays-mounted": {
       "applied": "2026-12-22T06:02:09+00:00",
@@ -70,6 +108,27 @@
       "updated": "2026-12-22",
       "verified": "2026-12-22"
     },
+    "one-time-edit-keeps-instant": {
+      "applied": "2026-12-26T19:22:20+00:00",
+      "note_sha256": "81a073ecb2fc0de25302434b02e36817f8783b0fb41d97c4e8c569fe211f135d",
+      "origin": "tested-lesson",
+      "review": {
+        "basis": "tested-lesson",
+        "recorded": "2026-12-26T19:22:20+00:00",
+        "reference": null
+      },
+      "sources": {
+        "README.md": "d5a69a24995e5e981e3ff0a7ae95382a132bc8dd8bc61e7e51fe1fc93b309daf",
+        "gui/lib/state.js": "f6368475f6c0b5f00955713ff2a0322d6f8f2145cb5970177cadd1e40152f221",
+        "gui/lib/views.js": "7b4a09fc8375f4da178f4b803f1ea6d061e59650add7fe8db9733f3c81dc38fc",
+        "src/gui-helpers.ts": "fd3d0e60c390af1ed08a3e35756a510d8785360167042c8b8b86976bd2051fd3",
+        "src/once.test.ts": "7e741b90336a7bc047b205c4de34a3e9cf5ff1f280439cd8e03e737bc88a337d",
+        "tests/gui-page.test.mjs": "650b30651b0ae938968f302f66b1c115e3971b7a2f5276944351006d7f16c81c",
+        "tests/panel-appearance.mjs": "f3f2904319edaa3603f7448726bd39ded0271fe390c7b9929858563501ae43a9"
+      },
+      "updated": "2026-12-26",
+      "verified": "2026-12-26"
+    },
     "paused-edit-confirms-replacement-paused": {
       "applied": "2026-12-22T06:02:09+00:00",
       "note_sha256": "e39d2f2ff05e9538eb2d27c4b3265342d8987f1906377256848e5ad7aa42a165",
@@ -120,6 +179,42 @@
       },
       "updated": "2026-12-19",
       "verified": "2026-12-19"
+    },
+    "remote-copy-reaches-one-server": {
+      "applied": "2026-12-30T05:47:23+00:00",
+      "note_sha256": "c1f798675ef179d33cdd477ba77c34a7d588d8f1f54de430df9bb797a8dd0dcd",
+      "origin": "tested-lesson",
+      "review": {
+        "basis": "tested-lesson",
+        "recorded": "2026-12-30T05:47:23+00:00",
+        "reference": "Card my9n7vx8-6-0ec5n3, delivery my9p7kxn-h-uozwm7; tests/gui-page.test.mjs"
+      },
+      "sources": {
+        "README.md": "20c82ee2a9c56d7ad01c0b6affd83cb1d3ad6e02bf7aacf78d8df142431e50d1",
+        "gui/lib/api.js": "6b3207d323e0650c872103893e1357bedd3651dd1e88dcd2400863cc0b107248",
+        "gui/lib/rpc.js": "bcc59b1bfe8b2cfa9f50100d5f3bb49371181d1ffab1217f2bf05c29c1759a06",
+        "gui/lib/state.js": "df6eef7a4191ca8e234d27088a4ceaa649f344a450e55c49cb810d7302b4a454",
+        "tests/gui-page.test.mjs": "bd9d67eb87bf5d16ef2f827d9644f97e141044592ff3a5a3bddd17b70d5be973"
+      },
+      "updated": "2026-12-30",
+      "verified": "2026-12-30"
+    },
+    "saved-child-agent": {
+      "applied": "2026-12-27T07:39:54+00:00",
+      "note_sha256": "4ce7e344932f156e945002c027a67debecddba1721c9f8915ce3c20548cf64d9",
+      "origin": "tested-lesson",
+      "review": {
+        "basis": "tested-lesson",
+        "recorded": "2026-12-27T07:39:54+00:00",
+        "reference": null
+      },
+      "sources": {
+        "gui/lib/state.js": "a80682234c6fb75a69a2f3da784a171dedb5fc0c8932c48017cc4e8056de4bab",
+        "gui/lib/views.js": "ba846867ec1a7b4f3282069da98b62de6a7b591b87c61c404c29265807de60b6",
+        "tests/gui-page.test.mjs": "bb6c6445ace28501b7d912aacde25593b850d4058a4da6c08177202fdb30b0d0"
+      },
+      "updated": "2026-12-27",
+      "verified": "2026-12-27"
     },
     "scheduled-header-manager": {
       "applied": "2026-12-22T06:02:29+00:00",
@@ -225,6 +320,22 @@
       },
       "updated": "2026-12-20",
       "verified": "2026-12-20"
+    },
+    "task-delete-cleanup": {
+      "applied": "2026-12-27T08:04:50+00:00",
+      "note_sha256": "8250f43590a47853907252b71ab583829856bf0b7cc29ab1280d71106cf54f98",
+      "origin": "tested-lesson",
+      "review": {
+        "basis": "tested-lesson",
+        "recorded": "2026-12-27T08:04:50+00:00",
+        "reference": null
+      },
+      "sources": {
+        "gui/lib/state.js": "b10cf64c255734a30a3097499ceadcb96b5c63e636c4bc4a644349ee85095bbc",
+        "tests/gui-page.test.mjs": "2b65f90067b9b27228c3ec0c3ec5cc279c93429088ec2ee3c2c8859006b5a90d"
+      },
+      "updated": "2026-12-27",
+      "verified": "2026-12-27"
     },
     "toggle-does-not-wait-for-refresh": {
       "applied": "2026-12-22T01:04:36+00:00",

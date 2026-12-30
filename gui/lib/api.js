@@ -6,7 +6,7 @@
 // reaches the same endpoints the SDK called.
 "use strict"
 
-const { failure } = require("./rpc")
+const { failure, refused } = require("./rpc")
 
 const enc = (value) => encodeURIComponent(String(value))
 
@@ -38,6 +38,7 @@ function createApi(Server, options) {
       response = await Server.RequestAsync(method, path, body, opts)
     } catch (error) {
       if (error && typeof error.message === "string" && error.status === undefined) error.status = 0
+      if (error && !error.status && refused(String(error.message))) error.outOfReach = true
       throw error
     }
     if (!response || !response.ok) throw failure(response)

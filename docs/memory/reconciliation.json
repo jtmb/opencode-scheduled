@@ -1,10 +1,10 @@
 {
   "notes": {
     "automations-export-import": {
-      "fingerprint": "e6f313f365b87c25656f4a7c2ebe31e5a38d6deee0980f71cc20c67ca29fef96",
+      "fingerprint": "f88074a763ee396fe62ca98b7dd421c36477e472b71aa9e486b2df9325537cc9",
       "outcome": "updated",
-      "proposal_sha256": "bf9a552c94024c6c276e0fda4672e978c70fe5d34c288c717b4fdf664f3d2b11",
-      "recorded": "2026-12-21T12:20:19+00:00"
+      "proposal_sha256": "3defb5fdadfae01a0586b09f3e829f347427454d2bb2a30116ce72a6446f40bc",
+      "recorded": "2026-12-27T03:12:23+00:00"
     },
     "header-unread-button-stays-mounted": {
       "fingerprint": "026e07d9e6e0027f1a779522ea7d3c7564208c7aa8c02cf0f02dde1bf4c50c3a",

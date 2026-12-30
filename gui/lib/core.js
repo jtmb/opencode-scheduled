@@ -72,10 +72,12 @@ function exportAutomations(rows, options = {}) {
     const target = row.action.type === "prompt" && row.action.to && "session" in row.action.to ? row.action.to.session : void 0;
     const sessionID = target != null ? target : row.sessionID;
     const chat = sessionID ? (_a2 = options.chat) == null ? void 0 : _a2.call(options, sessionID) : void 0;
+    const trigger = clone(row.trigger);
+    if (trigger.type !== "event" && !trigger.tz && row.tz) trigger.tz = row.tz;
     return {
       name: row.name,
       status: row.status,
-      trigger: clone(row.trigger),
+      trigger,
       action: clone(row.action),
       ...typeof row.expires === "number" ? { expires: new Date(row.expires).toISOString() } : {},
       ...sessionID ? { session: { id: sessionID, ...(chat == null ? void 0 : chat.model) ? { model: chat.model } : {} } } : {}
@@ -97,6 +99,17 @@ function readModel(v) {
   if (!isObj(v) || !isStr(v.providerID, 200) || !isStr(v.id, 200) || !optStr(v.variant)) return void 0;
   return { providerID: v.providerID, id: v.id, ...typeof v.variant === "string" && v.variant ? { variant: v.variant } : {} };
 }
+const MODEL_TEXT = /^[^\s/#]{1,200}\/[^\s#]{1,200}(?:#[^\s#/]{1,200})?$/;
+function readChildModel(v) {
+  if (v === void 0 || v === null || v === "") return {};
+  if (typeof v === "string") return MODEL_TEXT.test(v) ? { model: v } : `its subagent model "${v.slice(0, 80)}" is not a provider/model name`;
+  const legacy = readModel(v);
+  if (legacy) {
+    const text = `${legacy.providerID}/${legacy.id}${legacy.variant ? `#${legacy.variant}` : ""}`;
+    if (MODEL_TEXT.test(text)) return { model: text };
+  }
+  return "its subagent model is not a provider/model name";
+}
 function readTrigger(v) {
   if (!isObj(v)) return "it has no schedule";
   if (!optStr(v.tz)) return "its time zone is not text";
@@ -117,8 +130,9 @@ function readAction(v) {
     if (v.to === void 0) return { type: "prompt", prompt: v.prompt };
     if (isObj(v.to) && isStr(v.to.session, 200)) return { type: "prompt", prompt: v.prompt, to: { session: v.to.session } };
     if (isObj(v.to) && isStr(v.to.subagent, 200)) {
-      const model = readModel(v.to.model);
-      return { type: "prompt", prompt: v.prompt, to: { subagent: v.to.subagent, ...model ? { model } : {} } };
+      const model = readChildModel(v.to.model);
+      if (typeof model === "string") return model;
+      return { type: "prompt", prompt: v.prompt, to: { subagent: v.to.subagent, ...model } };
     }
     return "its target is not a chat or a subagent";
   }
@@ -291,12 +305,44 @@ function toLocalInput(ms) {
   const date = new Date(ms);
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
+function wallTimeIn(ms, timeZone) {
+  if (!timeZone || !Number.isFinite(ms)) return void 0;
+  try {
+    const parts = {};
+    const format = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+    for (const part of format.formatToParts(new Date(ms))) parts[part.type] = part.value;
+    if (!parts.year || !parts.month || !parts.day || !parts.hour || !parts.minute) return void 0;
+    return `${parts.year}-${parts.month}-${parts.day}T${parts.hour === "24" ? "00" : parts.hour}:${parts.minute}`;
+  } catch (error) {
+    return void 0;
+  }
+}
+function seedOnce(at, tz, nextDueAt, now) {
+  var _a;
+  const text = String(at == null ? "" : at).trim();
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(text)) return { shown: text.slice(0, 16), kept: { at: text, tz } };
+  const relative2 = /^in\s/i.test(text);
+  const instant = relative2 ? typeof nextDueAt === "number" && Number.isFinite(nextDueAt) ? nextDueAt : NaN : new Date(text).getTime();
+  const placeholder = toLocalInput(now + 10 * 6e4);
+  if (Number.isNaN(instant)) return { shown: placeholder, unsupported: text || "no time" };
+  const shown = (_a = wallTimeIn(instant, tz)) != null ? _a : `${new Date(instant).toISOString().slice(0, 16)}Z`;
+  return { shown, kept: { at: relative2 ? new Date(instant).toISOString() : text, tz } };
+}
 function parseEvery(value) {
-  const match = String(value == null ? "" : value).trim().match(/^(\d+)\s+(second|minute|hour|day)s?$/i);
-  if (!match) return { n: 1, unit: "hours" };
+  const text = String(value == null ? "" : value).trim();
+  const match = text.match(/^(\d+)\s+(second|minute|hour|day)s?$/i);
+  if (!match || Number(match[1]) < 1) return { n: 1, unit: "hours", unsupported: text || "no interval" };
   const n = Number(match[1]);
   const raw = match[2].toLowerCase();
-  const unit = raw.startsWith("second") ? "minutes" : raw.startsWith("minute") ? "minutes" : raw.startsWith("hour") ? "hours" : "days";
+  const unit = raw.startsWith("second") ? "seconds" : raw.startsWith("minute") ? "minutes" : raw.startsWith("hour") ? "hours" : "days";
   return { n, unit };
 }
 function runSessionID(automationID, run) {
@@ -348,6 +394,13 @@ function buildTrigger(draft) {
   const tz = String(draft.tz == null ? "" : draft.tz).trim();
   if (draft.mode === "once") {
     const value = String(draft.onceAt == null ? "" : draft.onceAt).trim();
+    const seed = draft.onceSeed;
+    if (seed && seed.unsupported && value === seed.shown) {
+      return { ok: false, error: `This automation runs "${seed.unsupported}" from when it was saved, and its due time is not known. Choose the date and time again before saving; nothing was changed.` };
+    }
+    if (seed && seed.kept && value === seed.shown && tz === seed.kept.tz) {
+      return { ok: true, trigger: { type: "at", at: seed.kept.at, ...tz ? { tz } : {} } };
+    }
     if (!value) return { ok: false, error: "Choose a date and time." };
     if (Number.isNaN(new Date(value).getTime())) return { ok: false, error: "Choose a valid date and time." };
     return { ok: true, trigger: { type: "at", at: value, ...tz ? { tz } : {} } };
@@ -355,6 +408,9 @@ function buildTrigger(draft) {
   if (draft.mode === "every") {
     const n = Number(draft.everyN);
     if (!Number.isFinite(n) || n < 1) return { ok: false, error: "Interval must be at least 1." };
+    if (draft.everyUnsupported) {
+      return { ok: false, error: `This automation repeats every "${draft.everyUnsupported}", which this form cannot show. Choose the interval again in seconds, minutes, hours or days before saving; nothing was changed.` };
+    }
     return { ok: true, trigger: { type: "every", every: `${Math.floor(n)} ${draft.everyUnit}`, ...tz ? { tz } : {} } };
   }
   const expression = String(draft.cron == null ? "" : draft.cron).trim();
@@ -508,6 +564,7 @@ exports.planText = planText;
 exports.relative = relative;
 exports.runSessionID = runSessionID;
 exports.scheduledChatsFor = scheduledChatsFor;
+exports.seedOnce = seedOnce;
 exports.sessionRuntime = sessionRuntime;
 exports.sortChatsByRecency = sortChatsByRecency;
 exports.sortRows = sortRows;
@@ -518,4 +575,5 @@ exports.targetsChat = targetsChat;
 exports.tiedToText = tiedToText;
 exports.toLocalInput = toLocalInput;
 exports.utf8ByteLength = utf8ByteLength;
+exports.wallTimeIn = wallTimeIn;
 exports.withTimeout = withTimeout;

@@ -8,6 +8,9 @@ separate: it registers the build fingerprint and `opencode-scheduled.paths`
 for portable directory expansion and bounded local JSON import. The client
 never needs Node filesystem access. A remote file picker uses workspace
 access instead. Import targets the local server and fails if it is absent.
+In a chat on another machine Desktop runs that machine's copy and refuses it
+every other server; import and new automations then target that machine.
+The first load finds out which servers refuse, so both wait for it.
 
 `gui/lib/views.js` builds native controls. `gui/lib/state.js` owns row state,
 editors, refreshes and actions. `gui/lib/api.js` passes the selected server

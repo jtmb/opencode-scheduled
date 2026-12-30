@@ -26,15 +26,24 @@ its hover label names running automations for the current chat only.
 
 Choose **New automation** or type `/schedule` with your prompt. Pick a chat,
 a one-time, interval or cron schedule, a time zone and an optional expiry.
-A new child chat can use a model and variant of its own. An existing chat
-uses its current model.
+An interval is a whole number of seconds, minutes, hours or days. Editing or
+duplicating an automation keeps its interval. If the stored interval is one
+the form cannot show, saving is refused until you choose it again. A one-time
+schedule's **Run at** is read in the time zone above it. When Desktop has no
+time zone data, a stored time is shown in UTC with a `Z` instead. Editing only
+the name keeps the exact time. A time stored relative to when it was saved
+("in 6 hours") uses the automation's known due time. If that is unknown,
+saving is refused until you choose a time. A new child chat can use a model and
+variant of its own. An existing chat uses its current model.
 
 <p align="center"><img src="assets/readme/create-automation.png" width="800" alt="New automation form with a chat target, cron presets and expiry"></p>
 
 ### Inspect code and arguments
 
 Open **Details** to read a prompt, code or shell command. Viewing source
-never runs it. Only prompts have **Edit** and **Duplicate**. For an active,
+never runs it. Only prompts have **Edit** and **Duplicate**, and an
+event-triggered automation has neither, because the form cannot keep an event
+trigger. For an active,
 non-event automation, **Run automation** asks its server to run it now.
 Use **Runs** to inspect recent outcomes and output.
 
@@ -67,10 +76,13 @@ These frames come from Desktop's off-screen renderer with synthetic data.
 Read setup.md in this plugin (plugins/scheduled/setup.md in the monorepo). Preview changes first, preserve settings and permissions, check existing automations before enabling the engine, then install and verify the panel.
 ```
 
-**Prefer the terminal?** From a checkout of the plugin, with Node and Bun installed:
+**Prefer the terminal?** From the plugin checkout with Node and npm, check
+for Bun 1.3+ on PATH or in `node_modules/.bin`. If the first command fails,
+stop and follow the [setup guide](setup.md).
 
 ```sh
-bun install --frozen-lockfile
+npm exec --offline --call "bun --version"
+npm exec --offline --call "bun install --frozen-lockfile"
 npm run verify
 ```
 
@@ -85,7 +97,20 @@ or lists the choices. The row menu offers pause, resume and delete where
 applicable. Read the confirmation before deleting: owned chats may also be
 removed. Editing replaces the automation and resets its run count.
 
+### In a chat on another machine
+
+Desktop then runs that machine's own copy of Automations and lets it reach only
+that machine's server. The panel lists, edits and deletes that machine's
+automations; the other machines are left out. Open a chat on this computer to
+see every connected machine at once. The other machine needs a version with this
+behaviour too: an older copy shows `Remote plugin cannot target server "local"`
+when that machine has no automations.
+
 ### Export and import automations
+
+Schedules keep their time zone when moved between servers. Export uses
+the trigger's zone first, then the automation's zone. If neither is set,
+the file leaves the zone unspecified. Event triggers are unchanged.
 
 Two buttons beside **New automation** move automations between machines and projects:
 
@@ -100,10 +125,14 @@ Two buttons beside **New automation** move automations between machines and proj
     trust them.
   - An automation whose chat is not on this machine gets a new chat in the Automations project, with the exported
     model. It never points at a missing chat.
+  - An automation that runs in a new child chat keeps its own model and variant (`provider/model#variant`). An older
+    file's model object is converted to that form. A model that is not a provider/model name skips the entry with
+    the reason, rather than running on the agent's default model.
   - Imported automations start **paused**; resume each one when you are ready. One that cannot be paused is removed
     again and reported, with a warning if cleanup fails.
   - Automations are imported into this computer's own OpenCode server, named in the confirmation, never into a Swarm
-    node. When a filter or search shows none of them, Export offers only "All automations".
+    node. In a chat on another machine they go into that machine.
+    When a filter or search shows none of them, Export offers only "All automations".
 
 The file format is `{ "format": "veyra-automations", "version": 1, "exportedAt", "automations": [...] }`. Files over
 5 MB or 500 automations, of another format or of a newer version are refused with the reason. A bad entry is listed

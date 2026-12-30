@@ -16,7 +16,7 @@ export const SCHEDULE_PRESETS: ReadonlyArray<{ label: string; value: string }> =
   { label: "Hourly", value: "0 * * * *" },
 ])
 
-export type EveryUnit = "minutes" | "hours" | "days"
+export type EveryUnit = "seconds" | "minutes" | "hours" | "days"
 export type ScheduleMode = "once" | "every" | "cron"
 export type Runtime = "running" | "idle" | "unknown"
 export type FormMode = "new" | "current" | "other" | "child"
@@ -163,20 +163,67 @@ export function toLocalInput(ms: number): string {
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`
 }
 
-export function parseEvery(value: string): { n: number; unit: EveryUnit } {
-  const match = String(value == null ? "" : value)
-    .trim()
-    .match(/^(\d+)\s+(second|minute|hour|day)s?$/i)
-  if (!match) return { n: 1, unit: "hours" }
+/**
+ * The wall-clock time of an instant in a time zone, as the form's `YYYY-MM-DDTHH:MM`. The host reads a one-time
+ * `at` without an offset in the task's zone, so the form must show the instant in that zone, not in the window's.
+ * Undefined when the zone is empty or the host has no time zone data.
+ */
+export function wallTimeIn(ms: number, timeZone: string): string | undefined {
+  if (!timeZone || !Number.isFinite(ms)) return undefined
+  try {
+    const parts: Record<string, string> = {}
+    const format = new Intl.DateTimeFormat("en-US", {
+      timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+    })
+    for (const part of format.formatToParts(new Date(ms))) parts[part.type] = part.value
+    if (!parts.year || !parts.month || !parts.day || !parts.hour || !parts.minute) return undefined
+    return `${parts.year}-${parts.month}-${parts.day}T${parts.hour === "24" ? "00" : parts.hour}:${parts.minute}`
+  } catch (error) {
+    return undefined
+  }
+}
+
+/** What the form shows for a stored one-time trigger, and what to send back while it stays untouched. */
+export type OnceSeed = {
+  /** The text put in the Run at field. */
+  shown: string
+  /** The stored instant to send back while the field and the zone are unchanged. */
+  kept?: { at: string; tz: string }
+  /** A relative stored time ("in 6 hours") whose due time is not known: saving is refused until a time is chosen. */
+  unsupported?: string
+}
+
+/**
+ * Seeds the Run at field from a stored `at` trigger. An absolute instant is shown in the task's zone and kept. A
+ * relative one uses the row's known due time when there is one; otherwise it is reported as unsupported, never
+ * replaced by a new default time.
+ */
+export function seedOnce(at: string, tz: string, nextDueAt: number | undefined, now: number): OnceSeed {
+  const text = String(at == null ? "" : at).trim()
+  // Without an offset the stored value is already a wall-clock time in the task's zone: show it as it is.
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(text)) return { shown: text.slice(0, 16), kept: { at: text, tz } }
+  const relative = /^in\s/i.test(text)
+  const instant = relative ? (typeof nextDueAt === "number" && Number.isFinite(nextDueAt) ? nextDueAt : NaN) : new Date(text).getTime()
+  const placeholder = toLocalInput(now + 10 * 60_000)
+  if (Number.isNaN(instant)) return { shown: placeholder, unsupported: text || "no time" }
+  // Without time zone data (Desktop's script engine has none) the instant is shown in UTC with an explicit "Z", which
+  // the host reads as UTC; the window's own clock would be read in the task's zone and move the time.
+  const shown = wallTimeIn(instant, tz) ?? `${new Date(instant).toISOString().slice(0, 16)}Z`
+  return { shown, kept: { at: relative ? new Date(instant).toISOString() : text, tz } }
+}
+
+/**
+ * A stored interval as the form's number and unit. Seconds stay seconds (a 90-second task is never shown, or saved
+ * back, as 90 minutes). An interval the form cannot show exactly comes back with `unsupported` set to the stored text
+ * (or "no interval") and a placeholder of 1 hour, so `buildTrigger` can refuse to save that placeholder over it.
+ */
+export function parseEvery(value: string): { n: number; unit: EveryUnit; unsupported?: string } {
+  const text = String(value == null ? "" : value).trim()
+  const match = text.match(/^(\d+)\s+(second|minute|hour|day)s?$/i)
+  if (!match || Number(match[1]) < 1) return { n: 1, unit: "hours", unsupported: text || "no interval" }
   const n = Number(match[1])
   const raw = match[2].toLowerCase()
-  const unit: EveryUnit = raw.startsWith("second")
-    ? "minutes"
-    : raw.startsWith("minute")
-      ? "minutes"
-      : raw.startsWith("hour")
-        ? "hours"
-        : "days"
+  const unit: EveryUnit = raw.startsWith("second") ? "seconds" : raw.startsWith("minute") ? "minutes" : raw.startsWith("hour") ? "hours" : "days"
   return { n, unit }
 }
 
@@ -240,10 +287,24 @@ export function buildTrigger(draft: {
   everyUnit: EveryUnit
   cron: string
   tz: string
+  /**
+   * The stored interval the form could not show (from `parseEvery`). The form clears it as soon as the user types a
+   * number or picks a unit, so while it is set the placeholder is still untouched and must not be saved.
+   */
+  everyUnsupported?: string
+  /** The stored one-time trigger (from `seedOnce`): sent back unchanged while Run at and the zone are untouched. */
+  onceSeed?: OnceSeed
 }): TriggerResult {
   const tz = String(draft.tz == null ? "" : draft.tz).trim()
   if (draft.mode === "once") {
     const value = String(draft.onceAt == null ? "" : draft.onceAt).trim()
+    const seed = draft.onceSeed
+    if (seed && seed.unsupported && value === seed.shown) {
+      return { ok: false, error: `This automation runs "${seed.unsupported}" from when it was saved, and its due time is not known. Choose the date and time again before saving; nothing was changed.` }
+    }
+    if (seed && seed.kept && value === seed.shown && tz === seed.kept.tz) {
+      return { ok: true, trigger: { type: "at", at: seed.kept.at, ...(tz ? { tz } : {}) } }
+    }
     if (!value) return { ok: false, error: "Choose a date and time." }
     if (Number.isNaN(new Date(value).getTime())) return { ok: false, error: "Choose a valid date and time." }
     return { ok: true, trigger: { type: "at", at: value, ...(tz ? { tz } : {}) } }
@@ -251,6 +312,9 @@ export function buildTrigger(draft: {
   if (draft.mode === "every") {
     const n = Number(draft.everyN)
     if (!Number.isFinite(n) || n < 1) return { ok: false, error: "Interval must be at least 1." }
+    if (draft.everyUnsupported) {
+      return { ok: false, error: `This automation repeats every "${draft.everyUnsupported}", which this form cannot show. Choose the interval again in seconds, minutes, hours or days before saving; nothing was changed.` }
+    }
     return { ok: true, trigger: { type: "every", every: `${Math.floor(n)} ${draft.everyUnit}`, ...(tz ? { tz } : {}) } }
   }
   const expression = String(draft.cron == null ? "" : draft.cron).trim()

@@ -412,7 +412,7 @@ function createViews(app) {
     const children = []
 
     if (isEditRow) {
-      children.push(ui.row({ key: "edit-notice", gap: 8, align: "start", p: 8, minW: 0, border: "border-weak", borderWidth: 0.5, radius: 6 }, [
+      children.push(ui.row({ key: "edit-notice", gap: 8, align: "start", px: 8, py: 8, minW: 0, border: "border-weak", borderWidth: 0.5, radius: 6 }, [
         ui.icon("circle-exclamation", { key: "edit-notice-icon", color: TONE.warning, size: 16 }),
         body("Editing replaces the automation, so its run count restarts. The chat and its messages are untouched.", "edit-notice-text", { grow: 1, minW: 0, wrap: true }),
       ]))
@@ -438,7 +438,7 @@ function createViews(app) {
         onChange: (event) => app.chooseTargetMode(surface, event && event.value),
       })),
       targetMode === "new" && app.swarm.active() && !source ? (function () {
-        const nodes = app.swarm.nodes()
+        const nodes = app.swarm.nodes().filter((node) => app.canReach(node.id))
         const local = app.scheduledServer()
         const nodeValue = form.nodeID || (local ? local.id : "")
         const nodeOptions = nodes.map((node) => ({ value: node.id, label: node.name }))
@@ -493,7 +493,7 @@ function createViews(app) {
         }))
       })() : null,
       targetMode === "child" ? titled("child-agent-field", "Child agent", ui.box({ key: "child-agent-box", border: "border-weak", borderWidth: 0.5, radius: 6, px: 8, py: 6, minW: 0 }, [
-        body("general", "child-agent-value", { color: TONE.muted }),
+        body(form.childAgent, "child-agent-value", { color: TONE.muted }),
       ]), "Each run starts a fresh child session with this agent.") : null,
     ].filter(Boolean)))
 
@@ -561,15 +561,21 @@ function createViews(app) {
       form.scheduleMode === "once" ? titled("run-at-field", "Run at", field("run-at", "Run at", editors.onceAt, {
         disabled: form.busy,
         placeholder: "YYYY-MM-DDTHH:MM",
-      }), "Local date and time, like 2026-12-20T09:00.") : null,
+      }), form.onceSeed && form.onceSeed.unsupported && editors.onceAt.Text().trim() === form.onceSeed.shown
+        ? `Stored as "${form.onceSeed.unsupported}" from when it was saved, so its due time is not known. Choose the date and time again before saving.`
+        : /Z$/i.test(editors.onceAt.Text().trim())
+          ? "Shown in UTC (the Z at the end). Remove the Z to enter a time in the time zone above."
+          : "Date and time in the time zone above, like 2026-12-20T09:00.") : null,
       form.scheduleMode === "every" ? ui.col({ key: "every-fields", gap: 12, minW: 0 }, [
-        titled("every-n-field", "Repeat every", field("every-n", "Repeat every", editors.everyN, { disabled: form.busy })),
+        titled("every-n-field", "Repeat every", field("every-n", "Repeat every", editors.everyN, { disabled: form.busy }),
+          form.everyUnsupported ? `Stored as "${form.everyUnsupported}", which this form cannot show. Choose the interval again before saving.` : undefined),
         titled("every-unit-field", "Unit", ui.select({
           key: "every-unit",
           label: "Unit",
           value: form.everyUnit,
           disabled: form.busy,
           options: [
+            { value: "seconds", label: "Seconds" },
             { value: "minutes", label: "Minutes" },
             { value: "hours", label: "Hours" },
             { value: "days", label: "Days" },

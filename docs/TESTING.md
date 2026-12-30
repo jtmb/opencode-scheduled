@@ -1,6 +1,21 @@
 # Testing
 
+For child automations, the parent chat stays even when import created it.
+Only unshared run chats are cleanup candidates. The `child parent` tests
+import, reopen and delete with no runs, multiple runs, a shared parent
+and a parent without an ownership record. `deleteParent` and
+`deleteParentResult` show the confirmation and result off-screen.
+
+The `delete automation:` cases in `tests/gui-page.test.mjs` simulate task
+and chat failures separately. A rejected task deletion keeps the row and
+all chats. Once deletion succeeds, a failed cleanup names the chats to
+check manually. Keep any chat still used by another automation.
+
 Run from `plugins/scheduled`:
+
+The saved-child cases exercise both Edit and Duplicate with `Reviewer`
+and `general`. The child agent shown in the form and sent with the model
+variant must match the saved target. New child tasks default to `general`.
 
 `npm run check:gui` includes a wording check for the panel, menus, dialogs
 and notifications. Keep the public name “Automation” separate from stable
@@ -37,7 +52,11 @@ For isolated Windows captures, set `AUTOMATIONS_OFFSCREEN_EXE` to the reviewed D
 executable and run `node tests/panel-appearance.mjs <output-directory> populated narrow:light empty loading error detail create`.
 Other cases: `runs` (the Runs tab with a fired run and its conversation), `code`, `shell`, `failed`, `running`, and
 the hover cases `hover` (Export), `importHover`, `rowHover`, `backHover`, `menuHover`, `promptHover`, `renderedHover`,
-`formHover`. A hover case fails unless the host draws the named tooltip (the accessible label alone is always in the
+`formHover`. `editSeconds` opens the Edit form of a "90 seconds" automation through the row menu, and
+`editUnsupported` opens one stored as "2 weeks" and presses Save to show the hint and the refusal. `editOnce` opens a one-time automation stored as a UTC instant
+in New York (Desktop has no time zone data, so it is shown with a `Z`), and `editRelative` opens one stored as
+"in 6 hours" with no known due time and presses Save. The window tests for one-time triggers set `process.env.TZ`
+to `Pacific/Honolulu` so the window zone differs from every task zone. A hover case fails unless the host draws the named tooltip (the accessible label alone is always in the
 tree, so checking it proved nothing). `tests/gui-page.test.mjs` also draws a run conversation under the props guard: Desktop 2.6.6 refuses
 non-numeric sizes such as `maxW: "85%"` and stops drawing the panel (fixed 2026-12-21).
 Append `:light` to any case for the light theme. The runner checks the executable and library
