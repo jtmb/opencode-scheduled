@@ -12,6 +12,7 @@
 const core = require("./core")
 const deletion = require("./deletion")
 const { createApi } = require("./api")
+const { normalizeDirectory, plural, dedupe, normalizeModel, parseRecord, adaptSession, matchesChat } = require("./records")
 const { createRpc } = require("./rpc")
 const { createSwarm, nodeBlockedReason } = require("./swarm")
 
@@ -21,23 +22,6 @@ const absoluteDirectory = /^(?:[A-Za-z]:[\\/]|[\\/])/
 const RUN_CHAT_PAGE = 200
 const RUN_CHAT_PAGES = 50
 const RUN_START_SLACK_MS = 15_000
-
-function normalizeDirectory(value) {
-  return String(value == null ? "" : value).replace(/\\/g, "/").replace(/\/+$/, "")
-}
-function plural(count, one, many) {
-  return count === 1 ? one : many
-}
-function dedupe(options) {
-  return Array.from(new Map(options.map((option) => [option.value, option])).values())
-}
-function normalizeModel(value) {
-  if (!value || typeof value !== "object") return undefined
-  const providerID = value.providerID || value.providerId
-  const id = value.id || value.modelID || value.modelId
-  if (typeof providerID !== "string" || !providerID || typeof id !== "string" || !id) return undefined
-  return Object.assign({ providerID: providerID, id: id }, typeof value.variant === "string" && value.variant ? { variant: value.variant } : {})
-}
 
 /**
  * services: Server, Servers, Sessions, Tabs, Layout, Dialog, Menu, Toast, Notifications, Workspace, Store,
@@ -181,14 +165,6 @@ function createScheduled(services, editors, options) {
       return {}
     }
   }
-  function parseRecord(text) {
-    try {
-      const value = JSON.parse(typeof text === "string" && text ? text : "{}")
-      return value && typeof value === "object" && !Array.isArray(value) ? value : {}
-    } catch (error) {
-      return {}
-    }
-  }
   function readState() {
     const raw = readRawState()
     return {
@@ -259,20 +235,6 @@ function createScheduled(services, editors, options) {
   app.connectedServerInfos = connectedServerInfos
   app.scheduledServer = scheduledServer
 
-  function adaptSession(s) {
-    if (!s || typeof s.id !== "string" || !s.id) return null
-    const serverId = typeof s.serverId === "string" && s.serverId ? s.serverId : s.server && s.server.id ? s.server.id : typeof s.server === "string" ? s.server : undefined
-    if (!serverId) return null
-    return {
-      id: s.id,
-      serverId: serverId,
-      server: { id: serverId },
-      directory: typeof s.directory === "string" ? s.directory : "",
-      pending: false,
-      title: typeof s.title === "string" ? s.title : undefined,
-      raw: s,
-    }
-  }
   function currentSession() {
     try {
       const routed = services.Sessions && typeof services.Sessions.Routed === "function" ? services.Sessions.Routed() : null
@@ -455,9 +417,6 @@ function createScheduled(services, editors, options) {
       if (target) ids.add(target)
     }
     return { server: row.server, ids: Array.from(ids), name: row.name }
-  }
-  function matchesChat(chat, session) {
-    return chat.server === session.server.id && chat.ids.indexOf(session.id) !== -1
   }
   function runningIn(session) {
     if (!session || !session.server || !session.server.id) return false

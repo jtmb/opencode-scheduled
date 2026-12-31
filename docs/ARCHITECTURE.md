@@ -13,7 +13,8 @@ every other server; import and new automations then target that machine.
 The first load finds out which servers refuse, so both wait for it.
 
 `gui/lib/views.js` builds native controls. `gui/lib/state.js` owns row state,
-editors, refreshes and actions. `gui/lib/api.js` passes the selected server
+editors, refreshes and actions. `gui/lib/records.js` reads chat, model
+and stored records. `gui/lib/api.js` passes the selected server
 on each request. `gui/lib/core.js` is generated from `src/gui-core.ts` and
 its imports; it is the only compiled part of the window. Never edit it by hand.
 
